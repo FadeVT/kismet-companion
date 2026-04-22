@@ -115,6 +115,12 @@ class MainActivity : AppCompatActivity() {
                     binding.drawerLayout.closeDrawer(GravityCompat.START)
                     true
                 }
+                R.id.nav_uploads -> {
+                    showFragment(UploadsFragment(), R.string.menu_uploads)
+                    item.isChecked = true
+                    binding.drawerLayout.closeDrawer(GravityCompat.START)
+                    true
+                }
                 R.id.nav_wigle_stats -> {
                     showFragment(WigleStatsFragment(), R.string.menu_wigle_stats)
                     item.isChecked = true

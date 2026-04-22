@@ -12,8 +12,8 @@ android {
         applicationId = "com.fadevt.kismetcompanion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "0.5.9"
+        versionCode = 45
+        versionName = "0.5.10"
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
@@ -61,6 +61,7 @@ dependencies {
     implementation("androidx.drawerlayout:drawerlayout:1.2.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")

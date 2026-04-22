@@ -50,6 +50,12 @@
     <string name="menu_upload_wigle">Upload to WiGLE</string>
     <string name="menu_database">Database</string>
     <string name="menu_wigle_stats">WiGLE Stats</string>
+    <string name="menu_uploads">Uploads</string>
+    <string name="uploads_queue_header">Server queue depth</string>
+    <string name="uploads_queue_format">processing %1$s  •  trilateration %2$s  •  geo %3$s</string>
+    <string name="uploads_empty">No uploads yet. Once you upload from the Database page, WiGLE will list each transaction here.</string>
+    <string name="uploads_loading">Loading uploads from WiGLE…</string>
+    <string name="uploads_status_ok">Updated %1$s  •  %2$s transactions loaded</string>
     <string name="ws_found">Found: %1$s</string>
     <string name="ws_user_rank">User Ranking: %1$s   %2$s</string>
     <string name="ws_month_rank">Month Ranking: %1$s   %2$s</string>

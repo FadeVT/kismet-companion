@@ -23,6 +23,10 @@
             android:icon="@drawable/ic_export"
             android:title="@string/menu_database" />
         <item
+            android:id="@+id/nav_uploads"
+            android:icon="@drawable/ic_uploads"
+            android:title="@string/menu_uploads" />
+        <item
             android:id="@+id/nav_wigle_stats"
             android:icon="@drawable/ic_cloud_upload"
             android:title="@string/menu_wigle_stats" />
