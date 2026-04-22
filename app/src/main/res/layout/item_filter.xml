@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp"
+    android:gravity="center_vertical">
+
+    <TextView
+        android:id="@+id/filterKind"
+        android:layout_width="64dp"
+        android:layout_height="wrap_content"
+        android:textStyle="bold"
+        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+    <TextView
+        android:id="@+id/filterType"
+        android:layout_width="56dp"
+        android:layout_height="wrap_content"
+        android:textAllCaps="true"
+        android:textSize="11sp"
+        android:textAppearance="?attr/textAppearanceLabelSmall" />
+
+    <TextView
+        android:id="@+id/filterPattern"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:fontFamily="monospace"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+    <ImageButton
+        android:id="@+id/filterDelete"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/filter_delete"
+        app:srcCompat="@drawable/ic_close"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+</LinearLayout>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.KismetCompanion" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Neutralize the material baseline purple on AppBar surfaces. -->
+        <item name="colorPrimary">?attr/colorSurface</item>
+        <item name="colorOnPrimary">?attr/colorOnSurface</item>
+        <item name="colorPrimaryContainer">?attr/colorSurface</item>
+        <item name="colorOnPrimaryContainer">?attr/colorOnSurface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor" tools:targetApi="l">@android:color/transparent</item>
+        <!-- Stripping colorPrimary collapsed Material3 button text colors onto
+             colorSurface, making outlined/text buttons invisible. Pin them to
+             onSurface so they stay legible in both light and dark modes. -->
+        <item name="borderlessButtonStyle">@style/App.Material3.Button.TextButton</item>
+        <item name="materialButtonOutlinedStyle">@style/App.Material3.Button.OutlinedButton</item>
+        <item name="materialAlertDialogTheme">@style/App.Material3.AlertDialog</item>
+    </style>
+
+    <style name="App.Material3.Button.TextButton" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="App.Material3.Button.OutlinedButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+
+    <!-- AlertDialog action buttons read colorPrimary (which we pinned to
+         colorSurface), so Cancel/OK labels go invisible. Force them onto
+         colorOnSurface via a dialog-scoped theme override. -->
+    <style name="App.Material3.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="buttonBarPositiveButtonStyle">@style/App.AlertDialog.Button</item>
+        <item name="buttonBarNegativeButtonStyle">@style/App.AlertDialog.Button</item>
+        <item name="buttonBarNeutralButtonStyle">@style/App.AlertDialog.Button</item>
+    </style>
+
+    <style name="App.AlertDialog.Button" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+</resources>

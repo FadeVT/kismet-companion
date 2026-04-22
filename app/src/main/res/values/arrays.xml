@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string-array name="theme_entries">
+        <item>Follow system</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
+    <string-array name="theme_values" translatable="false">
+        <item>system</item>
+        <item>light</item>
+        <item>dark</item>
+    </string-array>
+
+    <string-array name="bg_mode_entries">
+        <item>System default</item>
+        <item>Solid color</item>
+        <item>Image</item>
+    </string-array>
+    <string-array name="bg_mode_values" translatable="false">
+        <item>system</item>
+        <item>color</item>
+        <item>image</item>
+    </string-array>
+
+    <string-array name="bg_color_entries">
+        <item>Black</item>
+        <item>Dark gray</item>
+        <item>Gray</item>
+        <item>Light gray</item>
+        <item>White</item>
+        <item>Navy</item>
+        <item>Deep green</item>
+        <item>Dark red</item>
+    </string-array>
+    <string-array name="bg_color_values" translatable="false">
+        <item>#000000</item>
+        <item>#1C1C1C</item>
+        <item>#4A4A4A</item>
+        <item>#CCCCCC</item>
+        <item>#FFFFFF</item>
+        <item>#0B1A2B</item>
+        <item>#0D2B1A</item>
+        <item>#2B0D0D</item>
+    </string-array>
+
+    <string-array name="poll_rate_entries">
+        <item>1 Hz  (1 obs/sec per AP)</item>
+        <item>2 Hz  (2 obs/sec per AP)</item>
+        <item>5 Hz  (5 obs/sec per AP)</item>
+        <item>10 Hz (10 obs/sec per AP)</item>
+    </string-array>
+    <string-array name="poll_rate_values" translatable="false">
+        <item>1</item>
+        <item>2</item>
+        <item>5</item>
+        <item>10</item>
+    </string-array>
+
+</resources>

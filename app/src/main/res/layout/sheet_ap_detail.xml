@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/sheetSsid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/sheetBssid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+    <TextView
+        android:id="@+id/sheetManuf"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+    <TextView
+        android:id="@+id/sheetSignal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+    <TextView
+        android:id="@+id/sheetChannel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+    <TextView
+        android:id="@+id/sheetCrypt"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+    <TextView
+        android:id="@+id/sheetSeen"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+
+    <TextView
+        android:id="@+id/sheetLatLon"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginVertical="16dp"
+        android:background="?attr/colorOutlineVariant" />
+
+    <GridLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:columnCount="3"
+        android:rowCount="3"
+        android:useDefaultMargins="true">
+
+        <TextView
+            android:layout_column="0"
+            android:layout_row="0"
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:text="@string/filter_kind_hide" />
+
+        <TextView
+            android:layout_column="1"
+            android:layout_row="0"
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:text="@string/filter_kind_block" />
+
+        <TextView
+            android:layout_column="2"
+            android:layout_row="0"
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:text="@string/filter_kind_alert" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hideSsid"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="0"
+            android:layout_row="1"
+            android:text="@string/filter_type_ssid" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/blockSsid"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="1"
+            android:layout_row="1"
+            android:text="@string/filter_type_ssid" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/alertSsid"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="2"
+            android:layout_row="1"
+            android:text="@string/filter_type_ssid" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hideBssid"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="0"
+            android:layout_row="2"
+            android:text="@string/filter_type_bssid" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/blockBssid"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="1"
+            android:layout_row="2"
+            android:text="@string/filter_type_bssid" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/alertBssid"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="2"
+            android:layout_row="2"
+            android:text="@string/filter_type_bssid" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hideOui"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="0"
+            android:layout_row="3"
+            android:text="@string/filter_type_oui" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/blockOui"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="1"
+            android:layout_row="3"
+            android:text="@string/filter_type_oui" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/alertOui"
+            style="@style/App.Material3.Button.TextButton"
+            android:layout_column="2"
+            android:layout_row="3"
+            android:text="@string/filter_type_oui" />
+
+    </GridLayout>
+
+</LinearLayout>

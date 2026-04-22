@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_dashboard"
+            android:icon="@drawable/ic_dashboard"
+            android:title="@string/menu_dashboard" />
+        <item
+            android:id="@+id/nav_aps"
+            android:icon="@drawable/ic_wifi"
+            android:title="@string/menu_aps" />
+        <item
+            android:id="@+id/nav_map"
+            android:icon="@drawable/ic_map"
+            android:title="@string/menu_map" />
+        <item
+            android:id="@+id/nav_routes"
+            android:icon="@drawable/ic_route"
+            android:title="@string/menu_routes" />
+        <item
+            android:id="@+id/nav_database"
+            android:icon="@drawable/ic_export"
+            android:title="@string/menu_database" />
+        <item
+            android:id="@+id/nav_wigle_stats"
+            android:icon="@drawable/ic_cloud_upload"
+            android:title="@string/menu_wigle_stats" />
+        <item
+            android:id="@+id/nav_filters"
+            android:icon="@drawable/ic_filter"
+            android:title="@string/menu_filters" />
+    </group>
+    <item android:title="">
+        <menu>
+            <item
+                android:id="@+id/nav_keep_screen_on"
+                android:icon="@drawable/ic_keep_awake"
+                android:title="@string/menu_keep_screen_on" />
+            <item
+                android:id="@+id/nav_settings"
+                android:icon="@drawable/ic_settings"
+                android:title="@string/menu_settings" />
+            <item
+                android:id="@+id/nav_exit"
+                android:icon="@drawable/ic_close"
+                android:title="@string/menu_exit" />
+        </menu>
+    </item>
+</menu>

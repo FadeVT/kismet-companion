@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceScreen
+        app:key="screen_general"
+        app:title="@string/prefs_general_title"
+        app:summary="@string/prefs_general_summary"
+        app:icon="@drawable/ic_dashboard">
+
+        <ListPreference
+            app:key="pref_theme"
+            app:title="@string/prefs_theme_title"
+            app:entries="@array/theme_entries"
+            app:entryValues="@array/theme_values"
+            app:defaultValue="system"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            app:key="pref_open_maps"
+            app:title="@string/prefs_maps_title"
+            app:summary="@string/prefs_maps_summary"
+            app:icon="@drawable/ic_map" />
+
+        <PreferenceCategory app:title="@string/prefs_appearance_title">
+
+            <ListPreference
+                app:key="pref_bg_mode"
+                app:title="@string/prefs_bg_mode_title"
+                app:entries="@array/bg_mode_entries"
+                app:entryValues="@array/bg_mode_values"
+                app:defaultValue="system"
+                app:useSimpleSummaryProvider="true" />
+
+            <ListPreference
+                app:key="pref_bg_color"
+                app:title="@string/prefs_bg_color_title"
+                app:entries="@array/bg_color_entries"
+                app:entryValues="@array/bg_color_values"
+                app:defaultValue="#000000"
+                app:useSimpleSummaryProvider="true"
+                app:dependency="pref_bg_mode" />
+
+            <Preference
+                app:key="pref_bg_pick_image"
+                app:title="@string/prefs_bg_pick_image_title"
+                app:summary="@string/prefs_bg_pick_image_summary" />
+
+            <Preference
+                app:key="pref_bg_clear_image"
+                app:title="@string/prefs_bg_clear_image_title" />
+
+        </PreferenceCategory>
+
+    </PreferenceScreen>
+
+    <PreferenceScreen
+        app:key="screen_kismet"
+        app:title="@string/prefs_kismet_title"
+        app:summary="@string/prefs_kismet_summary"
+        app:icon="@drawable/ic_wifi">
+
+        <PreferenceScreen
+            app:key="screen_server"
+            app:title="@string/prefs_server_title"
+            app:summary="@string/prefs_server_summary"
+            app:icon="@drawable/ic_wifi">
+
+            <PreferenceCategory
+                app:key="category_saved_servers"
+                app:title="@string/prefs_saved_servers_title">
+
+                <Preference
+                    app:key="pref_add_new_server"
+                    app:title="@string/prefs_add_new_server_title"
+                    app:summary="@string/prefs_add_new_server_summary"
+                    app:icon="@drawable/ic_add" />
+
+            </PreferenceCategory>
+
+            <PreferenceCategory app:title="@string/prefs_active_server_title">
+
+                <Preference
+                    app:key="pref_active_server_summary"
+                    app:title="@string/prefs_active_server_label"
+                    app:selectable="false" />
+
+                <ListPreference
+                    app:key="pref_poll_rate_hz"
+                    app:title="@string/pref_poll_rate_title"
+                    app:summary="@string/pref_poll_rate_summary"
+                    app:entries="@array/poll_rate_entries"
+                    app:entryValues="@array/poll_rate_values"
+                    app:defaultValue="5"
+                    app:useSimpleSummaryProvider="true" />
+
+            </PreferenceCategory>
+
+        </PreferenceScreen>
+
+        <PreferenceCategory
+            app:key="category_kismet_control"
+            app:title="@string/prefs_kismet_control_title">
+
+            <Preference
+                app:key="pref_open_data_sources"
+                app:title="@string/prefs_data_sources_title"
+                app:summary="@string/prefs_data_sources_summary"
+                app:icon="@drawable/ic_radio" />
+
+            <Preference
+                app:key="pref_open_log_formats"
+                app:title="@string/prefs_log_formats_title"
+                app:summary="@string/prefs_log_formats_summary"
+                app:icon="@drawable/ic_export" />
+
+        </PreferenceCategory>
+
+    </PreferenceScreen>
+
+    <Preference
+        app:key="pref_open_about"
+        app:title="@string/prefs_about_title"
+        app:summary="@string/prefs_about_summary" />
+
+    <PreferenceScreen
+        app:key="screen_wigle"
+        app:title="@string/prefs_wigle_title"
+        app:summary="@string/prefs_wigle_summary"
+        app:icon="@drawable/ic_export">
+
+        <EditTextPreference
+            app:key="pref_wigle_api_name"
+            app:title="@string/prefs_wigle_api_name_title"
+            app:summary="@string/prefs_wigle_api_name_summary"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="pref_wigle_api_token"
+            app:title="@string/prefs_wigle_api_token_title"
+            app:summary="@string/prefs_wigle_api_token_summary" />
+
+        <Preference
+            app:title="@string/prefs_wigle_help_title"
+            app:summary="@string/prefs_wigle_help_summary"
+            app:selectable="false" />
+
+    </PreferenceScreen>
+
+</PreferenceScreen>

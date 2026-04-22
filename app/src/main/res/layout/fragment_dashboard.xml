@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/gpsText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:text="@string/gps_no_fix" />
+
+            <TextView
+                android:id="@+id/gpsPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/status_error"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:text="GPS ✕" />
+
+        </LinearLayout>
+
+        <!-- Run Total + New APs rendered side-by-side at the same huge size -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <TextView
+                    android:id="@+id/runTotalLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:text="@string/run_total_label" />
+
+                <TextView
+                    android:id="@+id/runTotal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceDisplayLarge"
+                    android:textSize="72sp"
+                    android:text="0" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <TextView
+                    android:id="@+id/newTotalLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:text="@string/new_total_label" />
+
+                <TextView
+                    android:id="@+id/newTotal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceDisplayLarge"
+                    android:textSize="72sp"
+                    android:textColor="@color/status_ok"
+                    android:text="0" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="32dp"
+            android:background="?attr/colorOutlineVariant" />
+
+        <TableLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:stretchColumns="1">
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_run_duration"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statRunDuration"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="0:12:03" />
+            </TableRow>
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_distance"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statDistance"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="4.2 mi" />
+            </TableRow>
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_visible_nets"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statVisibleNets"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="42" />
+            </TableRow>
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_nets_since_upload"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statNetsSinceUpload"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="42" />
+            </TableRow>
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_visible_clients"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statVisibleClients"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="13" />
+            </TableRow>
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_db_clients"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statDbClients"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="987" />
+            </TableRow>
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_packets_per_sec"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statPacketsPerSec"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="412" />
+            </TableRow>
+
+        </TableLayout>
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>
