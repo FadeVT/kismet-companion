@@ -208,6 +208,20 @@
                     tools:text="412" />
             </TableRow>
 
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/stat_db_size"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/statDbSize"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="3.4 MB" />
+            </TableRow>
+
         </TableLayout>
 
     </LinearLayout>

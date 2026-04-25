@@ -17,6 +17,7 @@
     <string name="stat_db_clients">DB clients</string>
     <string name="stat_packets_per_sec">Packets/sec</string>
     <string name="stat_distance">Distance</string>
+    <string name="stat_db_size">DB size</string>
     <string name="menu_routes">Routes</string>
     <string name="routes_empty">No recorded routes yet. Start capturing and a route will appear here.</string>
     <string name="routes_row_summary">%1$s  •  %2$s  •  %3$d points</string>

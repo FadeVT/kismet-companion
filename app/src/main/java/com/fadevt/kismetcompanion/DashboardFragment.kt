@@ -125,8 +125,37 @@ class DashboardFragment : Fragment() {
                 }
                 launch { tickRunDuration(app, host) }
                 launch { tickDistance(app, host) }
+                launch { tickDbSize(app) }
             }
         }
+    }
+
+    private suspend fun tickDbSize(app: KismetCompanionApp) {
+        // Sum the SQLite triplet (.db + -wal + -shm) so a freshly-checkpointed
+        // DB and a mid-write DB look the same. Refresh every 5 s — fast enough
+        // to feel live, slow enough that stat() noise isn't a real cost.
+        val dbFile = app.getDatabasePath("kismet-companion.db")
+        while (coroutineContext.isActive) {
+            val bytes = withContext(Dispatchers.IO) {
+                val main = if (dbFile.exists()) dbFile.length() else 0L
+                val wal = java.io.File(dbFile.parentFile, "${dbFile.name}-wal").let {
+                    if (it.exists()) it.length() else 0L
+                }
+                val shm = java.io.File(dbFile.parentFile, "${dbFile.name}-shm").let {
+                    if (it.exists()) it.length() else 0L
+                }
+                main + wal + shm
+            }
+            binding.statDbSize.text = formatMb(bytes)
+            delay(5_000)
+        }
+    }
+
+    private fun formatMb(bytes: Long): String {
+        // One decimal MB across the whole range. 1 MB == 1024*1024 B (binary
+        // units, matching what `ls -lh` and Android Settings → Storage show).
+        val mb = bytes / 1024.0 / 1024.0
+        return "%.1f MB".format(mb)
     }
 
     private suspend fun tickDistance(app: KismetCompanionApp, host: MainActivity) {
