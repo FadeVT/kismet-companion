@@ -12,8 +12,8 @@ android {
         applicationId = "com.fadevt.kismetcompanion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "0.5.10"
+        versionCode = 46
+        versionName = "0.5.11"
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")

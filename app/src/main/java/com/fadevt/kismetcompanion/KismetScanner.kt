@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -61,6 +62,13 @@ class KismetScanner(
         this.scope = scope
 
         startJob = scope.launch {
+            // Defer session creation until Kismet actually answers. Without
+            // this gate every app launch leaves a session row in the DB even
+            // if Kismet was never reachable for the entire run, which clutters
+            // the Routes list with empty entries.
+            DevLog.event("session_pending", "host" to endpoint.host)
+            client.status.first { it is KismetStatus.Connected }
+
             val sid = sessions.start(endpoint.host)
             _sessionId.value = sid
             DevLog.event("session_start", "session" to sid, "host" to endpoint.host)
