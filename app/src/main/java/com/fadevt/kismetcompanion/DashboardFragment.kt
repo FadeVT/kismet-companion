@@ -131,20 +131,27 @@ class DashboardFragment : Fragment() {
     }
 
     private suspend fun tickDbSize(app: KismetCompanionApp) {
-        // Sum the SQLite triplet (.db + -wal + -shm) so a freshly-checkpointed
-        // DB and a mid-write DB look the same. Refresh every 5 s — fast enough
-        // to feel live, slow enough that stat() noise isn't a real cost.
-        val dbFile = app.getDatabasePath("kismet-companion.db")
+        // Capture-side bytes only — sum pgsize across observations,
+        // route_points, sessions, networks, wigle_uploads, and their indexes.
+        // Excludes the wigle_discovered cache (read-only, doesn't grow during
+        // scanning) so the number is the metric Arkasha was warning about:
+        // how much capture data is sitting in the DB right now.
         while (coroutineContext.isActive) {
             val bytes = withContext(Dispatchers.IO) {
-                val main = if (dbFile.exists()) dbFile.length() else 0L
-                val wal = java.io.File(dbFile.parentFile, "${dbFile.name}-wal").let {
-                    if (it.exists()) it.length() else 0L
-                }
-                val shm = java.io.File(dbFile.parentFile, "${dbFile.name}-shm").let {
-                    if (it.exists()) it.length() else 0L
-                }
-                main + wal + shm
+                runCatching {
+                    app.database.openHelper.readableDatabase.query(
+                        """
+                        SELECT IFNULL(SUM(pgsize), 0) FROM dbstat
+                        WHERE name IN
+                              ('observations','route_points','sessions',
+                               'networks','wigle_uploads')
+                           OR name LIKE 'index_observations_%'
+                           OR name LIKE 'index_route_points_%'
+                           OR name LIKE 'index_networks_%'
+                           OR name LIKE 'sqlite_autoindex_networks_%'
+                        """.trimIndent()
+                    ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+                }.getOrDefault(0L)
             }
             binding.statDbSize.text = formatMb(bytes)
             delay(5_000)
@@ -152,8 +159,6 @@ class DashboardFragment : Fragment() {
     }
 
     private fun formatMb(bytes: Long): String {
-        // One decimal MB across the whole range. 1 MB == 1024*1024 B (binary
-        // units, matching what `ls -lh` and Android Settings → Storage show).
         val mb = bytes / 1024.0 / 1024.0
         return "%.1f MB".format(mb)
     }
