@@ -46,6 +46,19 @@ class DashboardFragment : Fragment() {
         val host = requireActivity() as MainActivity
         val app = requireActivity().application as KismetCompanionApp
 
+        // Tap the Kismet pill to force a fresh connect attempt — useful when
+        // you've just hopped onto warpig's WiFi and don't want to wait for
+        // the 3-second retry cadence.
+        binding.kismetGpsPill.setOnClickListener {
+            DevLog.event("manual_reconnect_tapped")
+            app.forceRestartScanning()
+            android.widget.Toast.makeText(
+                requireContext(),
+                "Reconnecting to Kismet…",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
