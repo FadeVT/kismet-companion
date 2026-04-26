@@ -1,8 +1,8 @@
 # Kismet Companion
 
-An Android client for a [Kismet](https://www.kismetwireless.net/) wardriving rig. Connects to Kismet's REST API over Wi-Fi or cellular, polls the device tables and GPS feed in real time, stamps each observation with the best available location, and stores everything in a local database that you can export to wiglecsv or upload directly to [WiGLE](https://wigle.net).
+An Android client for a [Kismet](https://www.kismetwireless.net/) wardriving server. Connects to Kismet's REST API over Wi-Fi or cellular, polls the device tables and GPS feed in real time, stamps each observation with the best available location, and stores everything in a local database that you can export to wiglecsv or upload directly to [WiGLE](https://wigle.net).
 
-The intended use case: a Kismet "rig" (e.g. a Raspberry Pi with one or more Wi-Fi adapters and a USB GPS) running headless in your vehicle, and your phone in the same vehicle running Kismet Companion. The phone is the operator's console — dashboard, map, filters, exports — and a redundant GPS source.
+The intended use case: a Kismet server (e.g. a Raspberry Pi with one or more Wi-Fi adapters and a USB GPS) running headless in your vehicle, and your phone in the same vehicle running Kismet Companion. The phone is the operator's console — dashboard, map, filters, exports — and a redundant GPS source.
 
 ---
 
@@ -80,9 +80,9 @@ The intended use case: a Kismet "rig" (e.g. a Raspberry Pi with one or more Wi-F
 1. Open the app. The drawer (hamburger icon, top-left) is where everything lives.
 2. **Settings → Server → Add new server**. Enter:
    - Label (e.g. "warpig home" or "warpig hotspot")
-   - Host (IP or hostname of the Kismet rig)
+   - Host (IP or hostname of the Kismet server)
    - Port (default `2501`)
-   - API key (from your `~/.kismet/kismet_httpd.conf` on the rig)
+   - API key (from your `~/.kismet/kismet_httpd.conf` on the server)
    - TLS toggle if you serve Kismet over `https/wss`
 3. Tap **Save & make active**. Companion writes the prefs and forces a reconnect immediately.
 4. Return to the **Dashboard**. Within a few seconds the footer should flip from `Disconnected` → `Connecting` → `Connected`, and the Run Total / Visible nets numbers will start populating.
@@ -104,7 +104,7 @@ The intended use case: a Kismet "rig" (e.g. a Raspberry Pi with one or more Wi-F
 | **DB nets / clients / Packets/s / DB size** | Cumulative DB stats across all sessions |
 | **Footer status** | Live Kismet client connection state |
 
-Tap the **Kismet pill** at any time to force an immediate reconnect attempt — handy if the Kismet rig just appeared on the network and you don't want to wait for the 3-second retry cadence.
+Tap the **Kismet pill** at any time to force an immediate reconnect attempt — handy if the Kismet server just appeared on the network and you don't want to wait for the 3-second retry cadence.
 
 ---
 
@@ -113,7 +113,7 @@ Tap the **Kismet pill** at any time to force an immediate reconnect attempt — 
 Each observation is stamped with one of:
 
 - `phone` — phone GPS fix that's less than 15 seconds old.
-- `kismet` — phone fix is stale or absent, but the Kismet rig's GPS has reported new coordinates (>5 m of movement) within the last 15 seconds.
+- `kismet` — phone fix is stale or absent, but the Kismet server's GPS has reported new coordinates (>5 m of movement) within the last 15 seconds.
 - `none` — neither source qualifies. The observation is recorded without a location, and the wiglecsv export will skip it.
 
 A stuck Kismet GPS (REST API returns the same lat/lon every poll, even with a fresh `time_sec`) is explicitly disqualified from being a fallback. The divergence detector watches for that case and raises the Kismet pill to red.
@@ -151,7 +151,7 @@ If you need to re-seed everything, **Database → Zero marker** rewinds to ID 0 
 The same REST API used for capture is also used for control:
 
 - **Settings → Data Sources** — see every Kismet datasource live: capture interface, channel or hop rate, packets, error packets, error reason. Useful for catching a wedged adapter mid-drive.
-- **Settings → Log Formats** — toggle which Kismet log drivers are running. You can stop pcapng if you only care about the kismet sqlite, or kick wiglecsv on and off without restarting the rig.
+- **Settings → Log Formats** — toggle which Kismet log drivers are running. You can stop pcapng if you only care about the kismet sqlite, or kick wiglecsv on and off without restarting the server.
 
 ---
 
@@ -173,8 +173,8 @@ This is the path to use when warpig hands off between your home Wi-Fi and your h
 
 ## Troubleshooting
 
-- **Stuck on "Disconnected"** — check the active server matches the network the rig is on right now. Use Set active or Reconnect.
-- **Kismet pill is yellow / red** — divergence detector. Yellow: mild stale or fix < 2D. Red: Kismet hasn't moved while you have. Companion automatically falls back to phone GPS when this happens, so capture continues correctly; you just have an unreliable rig-side GPS to investigate.
+- **Stuck on "Disconnected"** — check the active server matches the network the Kismet server is on right now. Use Set active or Reconnect.
+- **Kismet pill is yellow / red** — divergence detector. Yellow: mild stale or fix < 2D. Red: Kismet hasn't moved while you have. Companion automatically falls back to phone GPS when this happens, so capture continues correctly; you just have an unreliable server-side GPS to investigate.
 - **Phone pill is red** — no GPS fix at all. Common indoors. Capture pauses location stamping until a fix returns.
 - **Capture stops when phone is locked** — accept "Allow all the time" location permission and accept the battery-optimization exemption.
 - **WiGLE upload fails** — re-check API Name + Token in Settings; WiGLE rejects expired or wrongly-paired tokens with a 401.
@@ -197,7 +197,7 @@ This is the path to use when warpig hands off between your home Wi-Fi and your h
 
 A lot of this app's shape is owed directly to the [WiGLE](https://wigle.net) team and their [WiGLE WiFi Wardriving](https://github.com/wiglenet/wigle-wifi-wardriving) Android app. The wiglecsv format, the upload semantics, the dashboard cadence, the AP-list-with-detail-sheet UX, the transactions/ranking model on the stats page — all of it is downstream of patterns they established.
 
-Honest origin story: Companion was born out of a failed attempt to graft Kismet remote-capture support directly into a fork of the WiGLE app. That branch didn't work out the way I wanted, so this exists instead — a separate Kismet-rig-shaped client that talks to the WiGLE ecosystem rather than embedding into it. It's not where I started, it's not strictly what I wanted, and it's a permanent work in progress.
+Honest origin story: Companion was born out of a failed attempt to graft Kismet remote-capture support directly into a fork of the WiGLE app. That branch didn't work out the way I wanted, so this exists instead — a separate client purpose-built to talk to a Kismet server and feed its data into the WiGLE ecosystem rather than embedding into it. It's not where I started, it's not strictly what I wanted, and it's a permanent work in progress.
 
 ## Building
 
