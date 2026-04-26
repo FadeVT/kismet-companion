@@ -88,6 +88,8 @@ The intended use case: a Kismet server (e.g. a Raspberry Pi with one or more Wi-
 4. Return to the **Dashboard**. Within a few seconds the footer should flip from `Disconnected` → `Connecting` → `Connected`, and the Run Total / Visible nets numbers will start populating.
 5. Drive. Capture continues with the screen off thanks to the foreground service. Companion will auto-reconnect through brief Wi-Fi/cellular handoffs.
 
+**One thing to know up front:** Companion is a battery hog. Continuous high-accuracy GPS, a foreground service that won't let Android go fully to sleep, and a REST poll every 200 ms add up — an unplugged phone will drop a lot of percent per hour, and an all-day session can flatten it before you're home. Keep it on the charger when you're driving. Don't run a long capture relying on whatever charge the phone happened to start with.
+
 ---
 
 ## The dashboard, explained
