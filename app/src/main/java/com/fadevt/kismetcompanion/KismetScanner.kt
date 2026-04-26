@@ -78,18 +78,57 @@ class KismetScanner(
     }
 
     /**
-     * Track the phone's GPS as a breadcrumb trail. Dedup with a simple
-     * movement-or-time threshold so we're not writing a row every 500 ms
-     * when stationary, but also not missing slow urban creeps.
+     * Pick the best location source for this moment.
      *
-     * Only records while the Kismet client is in the Connected state — if
-     * we're not hearing from Kismet, we're not actually capturing, so the
-     * route shouldn't accrue either. On disconnect we reset the baseline so
-     * reconnecting doesn't draw a straight line across the gap.
+     * Kismet's onboard GPS wins when it has a 3D fix and `time_sec` is fresh
+     * (within ~15s) — that's the GPS literally bolted to the wardriving
+     * antenna and the right thing to attribute observations to. Phone GPS
+     * is the fallback for when Kismet's GPS is wedged, no-fix, or stale.
+     *
+     * Returns the chosen Location and a string tag for DevLog so the source
+     * is auditable in the trace.
+     */
+    private fun bestLocation(): Pair<android.location.Location?, String> {
+        val gps = client.gps.value
+        val nowMs = System.currentTimeMillis()
+        val staleSec = if (gps.timeSec == 0L) Long.MAX_VALUE else (nowMs / 1000) - gps.timeSec
+        val kismetUsable = gps.fix >= 2 &&
+                           gps.lat != null && gps.lon != null &&
+                           staleSec <= 15
+        if (kismetUsable) {
+            val loc = android.location.Location("kismet").apply {
+                latitude = gps.lat!!
+                longitude = gps.lon!!
+                // Use real-time timestamp so downstream age math (`now - loc.time`)
+                // matches when *we* learned the fix, not when the GPS reported it.
+                // The lag from GPS module to our DB is part of "freshness" for
+                // route-point dedup purposes anyway.
+                time = nowMs
+            }
+            return loc to "kismet"
+        }
+        val phone = locationHelper.location.value
+        return phone to (if (phone != null) "phone" else "none")
+    }
+
+    /**
+     * Track location as a breadcrumb trail. Dedup with a simple movement-or-
+     * time threshold so we're not writing a row every poll when stationary,
+     * but also not missing slow urban creeps.
+     *
+     * Source is whichever bestLocation() picks — Kismet GPS preferred, phone
+     * fallback. We tick on the phone GPS flow as a heartbeat (~1 Hz) and
+     * resample bestLocation() each tick, so route accuracy follows Kismet
+     * automatically without subscribing to two flows.
+     *
+     * Only records while the Kismet client is in the Connected state — if we
+     * can't hear from Kismet, we're not capturing, so the route shouldn't
+     * accrue either. On disconnect we reset the baseline so reconnecting
+     * doesn't draw a straight line across the gap.
      */
     private suspend fun recordRoute(sessionId: Long) {
         var last: android.location.Location? = null
-        locationHelper.location.collect { loc ->
+        locationHelper.location.collect { _ ->
             if (client.status.value !is KismetStatus.Connected) {
                 if (last != null) {
                     DevLog.event("route_skip", "reason" to "not_connected", "session" to sessionId)
@@ -97,6 +136,7 @@ class KismetScanner(
                 last = null
                 return@collect
             }
+            val (loc, source) = bestLocation()
             if (loc == null) return@collect
             val l = last
             val movedMeters = l?.distanceTo(loc) ?: 0f
@@ -114,6 +154,7 @@ class KismetScanner(
                     "session" to sessionId,
                     "moved_m" to movedMeters,
                     "age_ms" to ageMs,
+                    "gps_source" to source,
                 )
                 return@collect
             }
@@ -127,6 +168,7 @@ class KismetScanner(
                 "age_ms" to ageMs,
                 "acc_m" to (if (loc.hasAccuracy()) loc.accuracy else "null"),
                 "speed_mps" to (if (loc.hasSpeed()) loc.speed else "null"),
+                "gps_source" to source,
             )
             last = loc
         }
@@ -176,13 +218,13 @@ class KismetScanner(
                     atElapsedMs = android.os.SystemClock.elapsedRealtime(),
                 )
 
-                val phoneLoc = locationHelper.location.value
+                val (loc, locSource) = bestLocation()
                 if (keptAps.isNotEmpty()) {
                     networks.recordBatch(
                         sessionId = sessionId,
                         sourceServer = endpoint.host,
                         aps = keptAps,
-                        phoneLocation = phoneLoc,
+                        phoneLocation = loc,
                         type = "ap",
                     )
                 }
@@ -191,7 +233,7 @@ class KismetScanner(
                         sessionId = sessionId,
                         sourceServer = endpoint.host,
                         aps = keptClients,
-                        phoneLocation = phoneLoc,
+                        phoneLocation = loc,
                         type = "client",
                     )
                 }
@@ -204,9 +246,10 @@ class KismetScanner(
                     "clients_kept" to keptClients.size,
                     "fetch_ms" to fetchMs,
                     "interval_ms" to cfg.intervalMs,
-                    "gps_lat" to (phoneLoc?.latitude ?: "null"),
-                    "gps_lon" to (phoneLoc?.longitude ?: "null"),
-                    "gps_age_ms" to (if (phoneLoc == null) -1L else System.currentTimeMillis() - phoneLoc.time),
+                    "gps_lat" to (loc?.latitude ?: "null"),
+                    "gps_lon" to (loc?.longitude ?: "null"),
+                    "gps_age_ms" to (if (loc == null) -1L else System.currentTimeMillis() - loc.time),
+                    "gps_source" to locSource,
                 )
             }.onFailure {
                 Log.w(TAG, "scanner poll failed: ${it.message}")

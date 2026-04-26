@@ -105,11 +105,23 @@ class KismetCompanionApp : Application() {
      */
     fun startScanningIfConfigured() {
         val endpoint = KismetSettings.load(this)
+        DevLog.event(
+            "scanning_check",
+            "host" to endpoint.host,
+            "port" to endpoint.port,
+            "tls" to endpoint.useTls,
+            "key_len" to endpoint.apiKey.length,
+            "configured" to endpoint.isConfigured,
+            "same_as_last" to (endpoint == currentEndpoint),
+        )
         if (!endpoint.isConfigured) {
             DevLog.event("scanning_skip", "reason" to "endpoint_not_configured")
             return
         }
-        if (endpoint == currentEndpoint) return
+        if (endpoint == currentEndpoint) {
+            DevLog.event("scanning_skip", "reason" to "endpoint_unchanged")
+            return
+        }
         currentEndpoint = endpoint
         DevLog.event(
             "scanning_start",

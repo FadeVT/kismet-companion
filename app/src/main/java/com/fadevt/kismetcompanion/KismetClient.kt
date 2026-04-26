@@ -83,8 +83,16 @@ class KismetClient {
     private var fetchInFlight = false
 
     fun connect(endpoint: KismetEndpoint) {
+        DevLog.event(
+            "client_connect_called",
+            "host" to endpoint.host,
+            "port" to endpoint.port,
+            "tls" to endpoint.useTls,
+            "configured" to endpoint.isConfigured,
+        )
         disconnect()
         if (!endpoint.isConfigured) {
+            DevLog.event("client_connect_skip", "reason" to "endpoint_not_configured")
             _status.value = KismetStatus.Error("Host or API key missing")
             return
         }
@@ -94,9 +102,11 @@ class KismetClient {
 
         scope.launch {
             while (isActive) {
+                DevLog.event("runSession_start", "host" to endpoint.host)
                 runSession(endpoint)
                 if (!isActive) break
                 _status.value = KismetStatus.Disconnected
+                DevLog.event("runSession_loop_retry", "delay_ms" to 3_000)
                 delay(3_000)
             }
         }
