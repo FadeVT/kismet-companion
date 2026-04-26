@@ -68,12 +68,14 @@ class DashboardFragment : Fragment() {
                     host.locationHelper.location.collect { loc ->
                         if (loc == null) {
                             binding.gpsText.text = getString(R.string.gps_no_fix)
-                            binding.gpsPill.text = getString(R.string.gps_pill_fail)
+                            binding.gpsPill.text = getString(R.string.phone_pill_fail)
                             binding.gpsPill.backgroundTintList = tint(R.color.status_error)
                         } else {
                             binding.gpsText.text = getString(R.string.gps_fix, loc.latitude, loc.longitude)
-                            binding.gpsPill.text = getString(R.string.gps_pill_ok)
+                            binding.gpsPill.text = getString(R.string.phone_pill_ok)
                             binding.gpsPill.backgroundTintList = tint(R.color.status_ok)
+                            // Stamp freshness for the Kismet-vs-phone sanity check.
+                            lastPhoneLocAtMs = System.currentTimeMillis()
                         }
                     }
                 }
@@ -126,7 +128,103 @@ class DashboardFragment : Fragment() {
                 launch { tickRunDuration(app, host) }
                 launch { tickDistance(app, host) }
                 launch { tickDbSize(app) }
+                launch { tickKismetGps(app, host) }
             }
+        }
+    }
+
+    /** Track latest phone-GPS snapshot age in millis for the cross-check. */
+    private var lastPhoneLocAtMs: Long = 0L
+
+    private fun phoneFresh(): Boolean {
+        // Phone considered "fresh" if we received a fix in the last 5s.
+        // Used to gate Kismet GPS warnings — if the phone is in a tunnel and
+        // hasn't had a fix in a while, Kismet being stale is not actionable.
+        if (lastPhoneLocAtMs == 0L) return false
+        return System.currentTimeMillis() - lastPhoneLocAtMs <= 5_000
+    }
+
+    private enum class KismetGpsHealth { Idle, Ok, Warning, Failed }
+
+    private var lastKismetGpsHealth: KismetGpsHealth = KismetGpsHealth.Idle
+
+    /**
+     * Watch the Kismet client's GPS snapshot + phone location. Drive the second
+     * dashboard pill (Kismet) and fire a high-priority notification on the
+     * Warning -> Failed transition. 15s yellow, 45s red — designed to clear
+     * normal u-blox/gpsd jitter while still catching a wedged module within
+     * about a minute.
+     */
+    private suspend fun tickKismetGps(app: KismetCompanionApp, host: MainActivity) {
+        // phoneFresh() reads lastPhoneLocAtMs, which the phone-pill collector
+        // above updates whenever a new fix arrives. We don't subscribe to the
+        // location flow here — would race two collectors against the same
+        // StateFlow with no benefit.
+        while (coroutineContext.isActive) {
+            val snap = host.kismetClient.gps.value
+            val connected = host.kismetClient.status.value is KismetStatus.Connected
+            val now = System.currentTimeMillis()
+            val staleSec = if (snap.timeSec == 0L) Long.MAX_VALUE
+                           else (now / 1000) - snap.timeSec
+
+            val health: KismetGpsHealth = when {
+                !connected || snap.sampledAtMs == 0L -> KismetGpsHealth.Idle
+                snap.fix >= 2 && staleSec <= 15      -> KismetGpsHealth.Ok
+                !phoneFresh()                         -> KismetGpsHealth.Idle
+                staleSec > 45 || snap.fix < 2 && staleSec > 45 -> KismetGpsHealth.Failed
+                staleSec > 15 || snap.fix < 2        -> KismetGpsHealth.Warning
+                else                                  -> KismetGpsHealth.Ok
+            }
+
+            applyKismetPill(health, snap, staleSec)
+
+            // Notification on transition into Failed; clear on transition out.
+            if (health == KismetGpsHealth.Failed && lastKismetGpsHealth != KismetGpsHealth.Failed) {
+                app.alertNotifier.notifyKismetGpsFailed(
+                    staleSec.coerceAtMost(99_999),
+                    snap.lat,
+                    snap.lon,
+                )
+                DevLog.event(
+                    "kismet_gps_failed",
+                    "stale_sec" to staleSec,
+                    "fix" to snap.fix,
+                    "last_lat" to (snap.lat ?: "null"),
+                    "last_lon" to (snap.lon ?: "null"),
+                )
+            } else if (health == KismetGpsHealth.Ok && lastKismetGpsHealth == KismetGpsHealth.Failed) {
+                app.alertNotifier.clearKismetGpsFailed()
+                DevLog.event("kismet_gps_recovered", "stale_sec" to staleSec)
+            }
+            lastKismetGpsHealth = health
+
+            delay(1_000)
+        }
+    }
+
+    private fun applyKismetPill(
+        health: KismetGpsHealth,
+        snap: KismetGpsSnapshot,
+        staleSec: Long,
+    ) {
+        val (textRes, colorRes) = when (health) {
+            KismetGpsHealth.Idle    -> R.string.kismet_pill_idle to R.color.status_neutral
+            KismetGpsHealth.Ok      -> R.string.kismet_pill_ok   to R.color.status_ok
+            KismetGpsHealth.Warning -> R.string.kismet_pill_warn to R.color.status_warning
+            KismetGpsHealth.Failed  -> R.string.kismet_pill_fail to R.color.status_error
+        }
+        binding.kismetGpsPill.text = getString(textRes)
+        binding.kismetGpsPill.backgroundTintList = tint(colorRes)
+
+        binding.kismetGpsText.text = when {
+            health == KismetGpsHealth.Idle ->
+                getString(R.string.kismet_gps_no_data)
+            snap.lat != null && snap.lon != null && health == KismetGpsHealth.Ok ->
+                getString(R.string.kismet_gps_fix, snap.lat, snap.lon)
+            staleSec != Long.MAX_VALUE ->
+                getString(R.string.kismet_gps_stale, staleSec.toInt())
+            else ->
+                getString(R.string.kismet_gps_no_data)
         }
     }
 

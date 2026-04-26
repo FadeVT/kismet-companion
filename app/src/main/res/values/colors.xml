@@ -4,6 +4,7 @@
     <color name="status_error">#F85149</color>
     <color name="status_ok">#3FB950</color>
     <color name="status_neutral">#8B949E</color>
+    <color name="status_warning">#D29922</color>
     <color name="signal_medium">#D29922</color>
     <color name="route_track">#C77DFF</color>
 </resources>

@@ -39,6 +39,22 @@ data class KismetCounts(
 )
 
 /**
+ * Kismet's view of GPS state. Pulled from /gps/location.json. `fix` mirrors
+ * the protocol's value (0=none, 2=2D, 3=3D). `timeSec` is the GPS module's
+ * own timestamp of its last fix — that's what we age against to detect a
+ * stuck u-blox even when the rest of Kismet is still happily polling. A
+ * default-constructed snapshot (`sampledAtMs=0`) means "we haven't asked
+ * Kismet for GPS yet this connection."
+ */
+data class KismetGpsSnapshot(
+    val fix: Int = 0,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val timeSec: Long = 0,
+    val sampledAtMs: Long = 0,
+)
+
+/**
  * Connects to Kismet's eventbus websocket and, on each server TIMESTAMP tick,
  * fetches device counts via the REST API. Websocket acts as the heartbeat so
  * we update as fast as the server emits without client-side polling loops.
@@ -57,6 +73,9 @@ class KismetClient {
 
     private val _counts = MutableStateFlow(KismetCounts())
     val counts: StateFlow<KismetCounts> = _counts.asStateFlow()
+
+    private val _gps = MutableStateFlow(KismetGpsSnapshot())
+    val gps: StateFlow<KismetGpsSnapshot> = _gps.asStateFlow()
 
     private var scope: CoroutineScope? = null
     private var socket: WebSocket? = null
@@ -91,6 +110,9 @@ class KismetClient {
         fetchJob?.cancel()
         fetchJob = null
         _status.value = KismetStatus.Disconnected
+        // Drop any cached GPS state so the dashboard pill shows "idle / unknown"
+        // rather than a stale fix pretending to still be alive after disconnect.
+        _gps.value = KismetGpsSnapshot()
     }
 
     private suspend fun runSession(endpoint: KismetEndpoint) {
@@ -154,6 +176,8 @@ class KismetClient {
             try {
                 val counts = fetchCounts(endpoint)
                 if (counts != null) _counts.value = counts
+                val gps = fetchGps(endpoint)
+                if (gps != null) _gps.value = gps
             } catch (t: Throwable) {
                 Log.w(TAG, "fetch failed: ${t.message}")
             } finally {
@@ -173,6 +197,36 @@ class KismetClient {
             val body = response.body?.string() ?: return null
             return parseStatus(body)
         }
+    }
+
+    private fun fetchGps(endpoint: KismetEndpoint): KismetGpsSnapshot? {
+        val url = "${endpoint.httpBase}/gps/location.json?KISMET=${endpoint.apiKey}"
+        val request = Request.Builder().url(url).build()
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                Log.w(TAG, "gps/location.json http ${response.code}")
+                return null
+            }
+            val body = response.body?.string() ?: return null
+            return parseGps(body)
+        }
+    }
+
+    private fun parseGps(body: String): KismetGpsSnapshot {
+        val o = JSONObject(body)
+        val fix = o.optInt("kismet.common.location.fix", 0)
+        val timeSec = o.optLong("kismet.common.location.time_sec", 0L)
+        // geopoint is [lon, lat] per Kismet convention; tolerate missing.
+        val gp = o.optJSONArray("kismet.common.location.geopoint")
+        val lon = gp?.takeIf { it.length() >= 2 }?.optDouble(0)?.takeIf { !it.isNaN() }
+        val lat = gp?.takeIf { it.length() >= 2 }?.optDouble(1)?.takeIf { !it.isNaN() }
+        return KismetGpsSnapshot(
+            fix = fix,
+            lat = lat,
+            lon = lon,
+            timeSec = timeSec,
+            sampledAtMs = System.currentTimeMillis(),
+        )
     }
 
     private fun parseStatus(body: String): KismetCounts {

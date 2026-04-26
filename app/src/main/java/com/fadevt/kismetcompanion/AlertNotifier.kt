@@ -23,12 +23,22 @@ class AlertNotifier(private val context: Context) {
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val sys = context.getSystemService<NotificationManager>()
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "AP Alerts",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = "Notifies when a filter-matched AP is seen" }
-            sys?.createNotificationChannel(channel)
+            sys?.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "AP Alerts",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = "Notifies when a filter-matched AP is seen" }
+            )
+            sys?.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_SYSTEM_ID,
+                    "System alerts",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = "Capture-rig health: Kismet GPS wedged, etc."
+                }
+            )
         }
     }
 
@@ -55,6 +65,36 @@ class AlertNotifier(private val context: Context) {
         runCatching { manager.notify(ap.bssid.hashCode(), n) }
     }
 
+    /**
+     * Fire a one-shot Kismet-GPS-failed notification. Designed to be called
+     * exactly once per Warning -> Failed transition; the caller is responsible
+     * for state-tracking so we don't spam.
+     */
+    fun notifyKismetGpsFailed(staleSec: Long, lastLat: Double?, lastLon: Double?) {
+        if (!hasPermission()) return
+        val title = context.getString(R.string.kismet_gps_failed_title)
+        val body = if (lastLat != null && lastLon != null) {
+            context.getString(R.string.kismet_gps_failed_body, staleSec, lastLat, lastLon)
+        } else {
+            context.getString(R.string.kismet_gps_stale, staleSec.toInt())
+        }
+        val n = NotificationCompat.Builder(context, CHANNEL_SYSTEM_ID)
+            .setSmallIcon(R.drawable.ic_wifi)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager.notify(NOTIF_ID_KISMET_GPS, n) }
+    }
+
+    /** Clear an outstanding Kismet-GPS-failed notification on recovery. */
+    fun clearKismetGpsFailed() {
+        runCatching { manager.cancel(NOTIF_ID_KISMET_GPS) }
+    }
+
     private fun hasPermission(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
         return ContextCompat.checkSelfPermission(
@@ -64,6 +104,8 @@ class AlertNotifier(private val context: Context) {
 
     companion object {
         private const val CHANNEL_ID = "ap_alerts"
+        private const val CHANNEL_SYSTEM_ID = "system_alerts"
         private const val RATE_LIMIT_MS = 60_000L
+        private const val NOTIF_ID_KISMET_GPS = 9001
     }
 }

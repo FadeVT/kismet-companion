@@ -22,7 +22,7 @@ class KismetCompanionApp : Application() {
     // Swiping away and returning no longer restarts the session.
     val kismetClient by lazy { KismetClient() }
     val locationHelper by lazy { LocationHelper(this) }
-    private val alertNotifier by lazy { AlertNotifier(this) }
+    val alertNotifier by lazy { AlertNotifier(this) }
     val scanner by lazy {
         KismetScanner(
             client = kismetClient,

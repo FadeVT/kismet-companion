@@ -8,6 +8,17 @@
     <string name="new_total_label">New APs</string>
     <string name="gps_pill_ok">GPS ✓</string>
     <string name="gps_pill_fail">GPS ✕</string>
+    <string name="phone_pill_ok">Phone ✓</string>
+    <string name="phone_pill_fail">Phone ✕</string>
+    <string name="kismet_pill_ok">Kismet ✓</string>
+    <string name="kismet_pill_warn">Kismet ⚠</string>
+    <string name="kismet_pill_fail">Kismet ✕</string>
+    <string name="kismet_pill_idle">Kismet —</string>
+    <string name="kismet_gps_no_data">Waiting for Kismet GPS…</string>
+    <string name="kismet_gps_fix">Kismet: %1$.4f, %2$.4f</string>
+    <string name="kismet_gps_stale">Kismet GPS stale (%1$ds)</string>
+    <string name="kismet_gps_failed_title">Kismet GPS not reporting</string>
+    <string name="kismet_gps_failed_body">No fix in %1$ds. Last known: %2$.4f, %3$.4f.</string>
 
     <string name="stat_run_duration">Run duration</string>
     <string name="stat_visible_nets">Visible nets</string>
