@@ -17,7 +17,7 @@ The intended use case: a Kismet "rig" (e.g. a Raspberry Pi with one or more Wi-F
 - Per-session route breadcrumb trail with movement-based dedup
 
 **Dashboard**
-- "Run Total" (distinct BSSIDs this session) and "New APs" (new to WiGLE globally)
+- "Run Total" (distinct BSSIDs this session, APs + clients) and "New APs" (APs only — splits the AP count out from the client count in the same run)
 - Live visible-nets / visible-clients / packets-per-second / DB size
 - Two GPS pills (Phone, Kismet) with green/yellow/red health states
 - Tap the Kismet pill to force-reconnect immediately
@@ -94,8 +94,8 @@ The intended use case: a Kismet "rig" (e.g. a Raspberry Pi with one or more Wi-F
 
 | Element | Meaning |
 | --- | --- |
-| **Run Total** | Distinct BSSIDs observed in the current app session |
-| **New APs** | BSSIDs in this session that aren't in your synced WiGLE-discovered set |
+| **Run Total** | Distinct BSSIDs observed in the current app session — APs and clients combined |
+| **New APs** | Same window, APs only — gives you the AP count separate from clients in this run |
 | **Phone pill** | Green if the phone has a fix, red if not |
 | **Kismet pill** | Grey (idle / not connected) → green (Kismet GPS moving) → yellow (stale / fix < 2D / mild divergence) → red (Kismet stuck while phone has clearly moved) |
 | **Run duration** | Wall-clock time since the current session began |
