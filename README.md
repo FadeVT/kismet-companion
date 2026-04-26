@@ -195,7 +195,9 @@ This is the path to use when warpig hands off between your home Wi-Fi and your h
 
 ## Acknowledgements
 
-A lot of this app's shape is owed directly to the [WiGLE](https://wigle.net) team and their [WiGLE WiFi Wardriving](https://github.com/wiglenet/wigle-wifi-wardriving) Android app. The wiglecsv format, the upload semantics, the dashboard cadence, the AP-list-with-detail-sheet UX, the transactions/ranking model on the stats page — all of it is downstream of patterns they established. Companion is not a fork; it's a Kismet-rig-shaped client that tries to interoperate cleanly with the WiGLE ecosystem they built. Use their app too — and feed your data into the WiGLE database so other people get the benefit.
+A lot of this app's shape is owed directly to the [WiGLE](https://wigle.net) team and their [WiGLE WiFi Wardriving](https://github.com/wiglenet/wigle-wifi-wardriving) Android app. The wiglecsv format, the upload semantics, the dashboard cadence, the AP-list-with-detail-sheet UX, the transactions/ranking model on the stats page — all of it is downstream of patterns they established.
+
+Honest origin story: Companion was born out of a failed attempt to graft Kismet remote-capture support directly into a fork of the WiGLE app. That branch didn't work out the way I wanted, so this exists instead — a separate Kismet-rig-shaped client that talks to the WiGLE ecosystem rather than embedding into it. It's not where I started, it's not strictly what I wanted, and it's a permanent work in progress.
 
 ## Building
 
