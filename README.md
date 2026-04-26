@@ -1,6 +1,6 @@
 # Kismet Companion
 
-An Android client for a [Kismet](https://www.kismetwireless.net/) wardriving server. Connects to Kismet's REST API over Wi-Fi or cellular, polls the device tables and GPS feed in real time, stamps each observation with the best available location, and stores everything in a local database that you can export to wiglecsv or upload directly to [WiGLE](https://wigle.net).
+An Android client for a [Kismet](https://www.kismetwireless.net/) server. Connects to Kismet's REST API over Wi-Fi or cellular, polls the device tables and GPS feed in real time, stamps each observation with the best available location, and stores everything in a local database that you can export to wiglecsv or upload directly to [WiGLE](https://wigle.net).
 
 The intended use case: a Kismet server (e.g. a Raspberry Pi with one or more Wi-Fi adapters and a USB GPS) running headless in your vehicle, and your phone in the same vehicle running Kismet Companion. The phone is the operator's console — dashboard, map, filters, exports — and a redundant GPS source.
 
