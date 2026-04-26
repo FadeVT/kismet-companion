@@ -38,6 +38,10 @@
     <item android:title="">
         <menu>
             <item
+                android:id="@+id/nav_reconnect"
+                android:icon="@drawable/ic_reconnect"
+                android:title="@string/menu_reconnect" />
+            <item
                 android:id="@+id/nav_keep_screen_on"
                 android:icon="@drawable/ic_keep_awake"
                 android:title="@string/menu_keep_screen_on" />

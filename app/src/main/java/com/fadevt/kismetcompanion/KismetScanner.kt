@@ -78,37 +78,49 @@ class KismetScanner(
     }
 
     /**
-     * Pick the best location source for this moment.
+     * Pick a location source for this observation, with cross-validation.
      *
-     * Kismet's onboard GPS wins when it has a 3D fix and `time_sec` is fresh
-     * (within ~15s) — that's the GPS literally bolted to the wardriving
-     * antenna and the right thing to attribute observations to. Phone GPS
-     * is the fallback for when Kismet's GPS is wedged, no-fix, or stale.
+     * Phone GPS is preferred when its last fix is fresh — `phone.time` is the
+     * GPS-reported timestamp of the fix, so checking `now - phone.time` tells
+     * us whether the phone is still actively tracking or has gone stale (a
+     * dropped flow leaves the StateFlow value pinned to the last fix
+     * indefinitely).
      *
-     * Returns the chosen Location and a string tag for DevLog so the source
-     * is auditable in the trace.
+     * Kismet GPS is the *fallback* when the phone is stale (tunnel, indoor,
+     * dropout) — but only if Kismet's coordinates have actually moved within
+     * the last [KISMET_MOVE_FRESH_MS]. A stuck Kismet fix is worse than no
+     * fix at all (it pins every observation to the same lat/lon), so we
+     * disqualify it explicitly. The 2026-04-26 road test exposed exactly this
+     * mode: Kismet REST kept returning `fix=3` with fresh `time_sec` while
+     * the underlying u-blox was emitting locked coordinates from a marginal
+     * 3-sat solution.
+     *
+     * If neither source qualifies, return null — observations get recorded
+     * with no location field, which is preferable to stamping with stale data.
      */
     private fun bestLocation(): Pair<android.location.Location?, String> {
-        val gps = client.gps.value
-        val nowMs = System.currentTimeMillis()
-        val staleSec = if (gps.timeSec == 0L) Long.MAX_VALUE else (nowMs / 1000) - gps.timeSec
-        val kismetUsable = gps.fix >= 2 &&
-                           gps.lat != null && gps.lon != null &&
-                           staleSec <= 15
+        val now = System.currentTimeMillis()
+        val phone = locationHelper.location.value
+        val phoneAgeMs = if (phone == null) Long.MAX_VALUE else now - phone.time
+        if (phone != null && phoneAgeMs in 0..PHONE_FRESH_MS) {
+            return phone to "phone"
+        }
+
+        val snap = client.gps.value
+        val kismetMoveAge = client.kismetMoveAgeMs.value
+        val kismetUsable = snap.fix >= 2 &&
+                           snap.lat != null && snap.lon != null &&
+                           kismetMoveAge in 0..KISMET_MOVE_FRESH_MS
         if (kismetUsable) {
             val loc = android.location.Location("kismet").apply {
-                latitude = gps.lat!!
-                longitude = gps.lon!!
-                // Use real-time timestamp so downstream age math (`now - loc.time`)
-                // matches when *we* learned the fix, not when the GPS reported it.
-                // The lag from GPS module to our DB is part of "freshness" for
-                // route-point dedup purposes anyway.
-                time = nowMs
+                latitude = snap.lat!!
+                longitude = snap.lon!!
+                time = now
             }
             return loc to "kismet"
         }
-        val phone = locationHelper.location.value
-        return phone to (if (phone != null) "phone" else "none")
+
+        return null to "none"
     }
 
     /**
@@ -116,10 +128,10 @@ class KismetScanner(
      * time threshold so we're not writing a row every poll when stationary,
      * but also not missing slow urban creeps.
      *
-     * Source is whichever bestLocation() picks — Kismet GPS preferred, phone
-     * fallback. We tick on the phone GPS flow as a heartbeat (~1 Hz) and
-     * resample bestLocation() each tick, so route accuracy follows Kismet
-     * automatically without subscribing to two flows.
+     * Source is whichever bestLocation() picks — phone preferred when fresh,
+     * Kismet only as a fallback when its coords are actively moving. We tick
+     * on the phone GPS flow as a heartbeat (~1 Hz) and resample bestLocation()
+     * each tick.
      *
      * Only records while the Kismet client is in the Connected state — if we
      * can't hear from Kismet, we're not capturing, so the route shouldn't
@@ -265,5 +277,13 @@ class KismetScanner(
 
     companion object {
         private const val TAG = "KismetScanner"
+        // Phone fix considered fresh if its GPS-stamped time is within this
+        // window. 15s clears typical highway-speed GPS update cadence (1 Hz)
+        // while still rejecting a fix that hasn't refreshed in a tunnel.
+        private const val PHONE_FRESH_MS = 15_000L
+        // Kismet GPS considered fresh if its lat/lon has shifted >5m within
+        // this window (per KismetClient's move tracker). Same 15s window —
+        // matches phone freshness so we treat both sources symmetrically.
+        private const val KISMET_MOVE_FRESH_MS = 15_000L
     }
 }

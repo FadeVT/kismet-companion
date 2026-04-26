@@ -293,8 +293,13 @@ class SettingsActivity :
                 .putBoolean("pref_use_tls", server.useTls)
                 .putString("pref_api_key", server.apiKey)
                 .apply()
+            // Writing prefs alone doesn't kick the scanner — it's a long-lived
+            // app-scope object that only re-reads endpoint config on
+            // MainActivity.onStart. Force a restart explicitly so "Set active"
+            // produces a visible reconnect attempt instead of silently
+            // mutating prefs while the dashboard stays Disconnected.
+            app.forceRestartScanning()
             refreshActiveServerSummary()
-            // Redraw the saved-servers list so the ✓ mark follows the new active.
             lifecycleScope.launch {
                 rebuildSavedServers(app.serverRepo.snapshot())
             }
@@ -366,13 +371,13 @@ class SettingsActivity :
                         } else {
                             app.serverRepo.update(existing.id, label, host, port, useTls, apiKey)
                         }
-                        // Make the saved server the active connection.
                         PreferenceManager.getDefaultSharedPreferences(ctx).edit()
                             .putString("pref_host", host)
                             .putString("pref_port", port.toString())
                             .putBoolean("pref_use_tls", useTls)
                             .putString("pref_api_key", apiKey)
                             .apply()
+                        app.forceRestartScanning()
                         Toast.makeText(
                             ctx,
                             getString(R.string.prefs_server_saved, label),

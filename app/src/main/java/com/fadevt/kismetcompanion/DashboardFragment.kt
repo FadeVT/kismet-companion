@@ -87,8 +87,6 @@ class DashboardFragment : Fragment() {
                             binding.gpsText.text = getString(R.string.gps_fix, loc.latitude, loc.longitude)
                             binding.gpsPill.text = getString(R.string.phone_pill_ok)
                             binding.gpsPill.backgroundTintList = tint(R.color.status_ok)
-                            // Stamp freshness for the Kismet-vs-phone sanity check.
-                            lastPhoneLocAtMs = System.currentTimeMillis()
                         }
                     }
                 }
@@ -146,68 +144,86 @@ class DashboardFragment : Fragment() {
         }
     }
 
-    /** Track latest phone-GPS snapshot age in millis for the cross-check. */
-    private var lastPhoneLocAtMs: Long = 0L
-
-    private fun phoneFresh(): Boolean {
-        // Phone considered "fresh" if we received a fix in the last 5s.
-        // Used to gate Kismet GPS warnings — if the phone is in a tunnel and
-        // hasn't had a fix in a while, Kismet being stale is not actionable.
-        if (lastPhoneLocAtMs == 0L) return false
-        return System.currentTimeMillis() - lastPhoneLocAtMs <= 5_000
-    }
-
     private enum class KismetGpsHealth { Idle, Ok, Warning, Failed }
 
     private var lastKismetGpsHealth: KismetGpsHealth = KismetGpsHealth.Idle
 
     /**
+     * Last point at which Kismet's reported position changed by more than
+     * MOVE_THRESHOLD_M. We compare new samples against this baseline instead
+     * of treating every poll as "movement" — Kismet's REST API will happily
+     * stream the same lat/lon for hours while bumping `time_sec`, so the only
+     * meaningful liveness signal is whether the coordinates themselves have
+     * changed. We also snapshot where the *phone* was when the baseline was
+     * set so we can tell if the phone has driven away from a stuck Kismet.
+     */
+    private data class KismetTrack(
+        val lat: Double,
+        val lon: Double,
+        val recordedAtMs: Long,
+        val phoneAtRecord: android.location.Location?,
+    )
+
+    private var kismetTrack: KismetTrack? = null
+
+    companion object {
+        // Anything inside this radius is considered "no movement". Tuned to
+        // swallow normal GPS jitter while still catching a stuck module that
+        // emits the same fix repeatedly.
+        private const val MOVE_THRESHOLD_M = 5f
+
+        // Phone-vs-Kismet divergence thresholds. Tuned for highway-speed
+        // wardriving — at 60 mph, 100m clears in under 4s, so a Kismet fix
+        // that hasn't budged for 30s while the phone moved 100m is a clear
+        // failure (this is exactly the 2026-04-26 home-coords-locked case).
+        private const val DIVERGENT_PHONE_MOVED_M = 100f
+        private const val DIVERGENT_KISMET_STUCK_SEC = 30L
+
+        // Lower bar for warning: a moderately stuck Kismet with phone slowly
+        // moving (cruising side streets) — yellow, not red.
+        private const val WARNING_PHONE_MOVED_M = 50f
+        private const val WARNING_KISMET_STUCK_SEC = 15L
+    }
+
+    /**
      * Watch the Kismet client's GPS snapshot + phone location. Drive the second
      * dashboard pill (Kismet) and fire a high-priority notification on the
-     * Warning -> Failed transition. 15s yellow, 45s red — designed to clear
-     * normal u-blox/gpsd jitter while still catching a wedged module within
-     * about a minute.
+     * transition into Failed.
+     *
+     * Failure is defined by *coordinate divergence*: Kismet's reported position
+     * hasn't moved while the phone has driven away. Time-based staleness alone
+     * isn't enough — Kismet returns fresh `time_sec` even when stuck — so we
+     * have to compare actual coordinates and cross-check against phone movement
+     * to avoid false alarms when both are legitimately stationary.
      */
     private suspend fun tickKismetGps(app: KismetCompanionApp, host: MainActivity) {
-        // phoneFresh() reads lastPhoneLocAtMs, which the phone-pill collector
-        // above updates whenever a new fix arrives. We don't subscribe to the
-        // location flow here — would race two collectors against the same
-        // StateFlow with no benefit.
         while (coroutineContext.isActive) {
             val snap = host.kismetClient.gps.value
+            val phone = host.locationHelper.location.value
             val connected = host.kismetClient.status.value is KismetStatus.Connected
             val now = System.currentTimeMillis()
-            val staleSec = if (snap.timeSec == 0L) Long.MAX_VALUE
-                           else (now / 1000) - snap.timeSec
 
-            val health: KismetGpsHealth = when {
-                !connected || snap.sampledAtMs == 0L -> KismetGpsHealth.Idle
-                snap.fix >= 2 && staleSec <= 15      -> KismetGpsHealth.Ok
-                !phoneFresh()                         -> KismetGpsHealth.Idle
-                staleSec > 45 || snap.fix < 2 && staleSec > 45 -> KismetGpsHealth.Failed
-                staleSec > 15 || snap.fix < 2        -> KismetGpsHealth.Warning
-                else                                  -> KismetGpsHealth.Ok
-            }
+            val (health, stuckSec, phoneMovedM) =
+                computeKismetHealth(snap, phone, connected, now)
+            applyKismetPill(health, snap, stuckSec, phoneMovedM)
 
-            applyKismetPill(health, snap, staleSec)
-
-            // Notification on transition into Failed; clear on transition out.
             if (health == KismetGpsHealth.Failed && lastKismetGpsHealth != KismetGpsHealth.Failed) {
                 app.alertNotifier.notifyKismetGpsFailed(
-                    staleSec.coerceAtMost(99_999),
+                    stuckSec.coerceAtMost(99_999),
                     snap.lat,
                     snap.lon,
                 )
                 DevLog.event(
                     "kismet_gps_failed",
-                    "stale_sec" to staleSec,
+                    "stuck_sec" to stuckSec,
+                    "phone_moved_m" to phoneMovedM,
                     "fix" to snap.fix,
                     "last_lat" to (snap.lat ?: "null"),
                     "last_lon" to (snap.lon ?: "null"),
                 )
             } else if (health == KismetGpsHealth.Ok && lastKismetGpsHealth == KismetGpsHealth.Failed) {
                 app.alertNotifier.clearKismetGpsFailed()
-                DevLog.event("kismet_gps_recovered", "stale_sec" to staleSec)
+                DevLog.event("kismet_gps_recovered", "stuck_sec" to stuckSec)
             }
             lastKismetGpsHealth = health
 
@@ -215,10 +231,71 @@ class DashboardFragment : Fragment() {
         }
     }
 
+    /**
+     * Returns (health, kismetStuckSec, phoneMovedSinceM).
+     *
+     * Mutates [kismetTrack] in place: when we see Kismet's coordinates jump
+     * more than MOVE_THRESHOLD_M, we treat that as legitimate motion and reset
+     * the baseline (along with the phone position at that moment, so the
+     * divergence delta is always relative to the last known-good Kismet fix).
+     */
+    private fun computeKismetHealth(
+        snap: KismetGpsSnapshot,
+        phone: android.location.Location?,
+        connected: Boolean,
+        now: Long,
+    ): Triple<KismetGpsHealth, Long, Float> {
+        if (!connected || snap.sampledAtMs == 0L) {
+            kismetTrack = null
+            return Triple(KismetGpsHealth.Idle, 0L, 0f)
+        }
+        val kLat = snap.lat
+        val kLon = snap.lon
+        if (kLat == null || kLon == null) {
+            return Triple(KismetGpsHealth.Idle, 0L, 0f)
+        }
+
+        val tracked = kismetTrack
+        if (tracked == null) {
+            kismetTrack = KismetTrack(kLat, kLon, now, phone)
+            val initial = if (snap.fix >= 2) KismetGpsHealth.Ok else KismetGpsHealth.Warning
+            return Triple(initial, 0L, 0f)
+        }
+
+        val results = FloatArray(1)
+        android.location.Location.distanceBetween(
+            tracked.lat, tracked.lon, kLat, kLon, results,
+        )
+        val kismetMovedM = results[0]
+        if (kismetMovedM > MOVE_THRESHOLD_M) {
+            kismetTrack = KismetTrack(kLat, kLon, now, phone)
+            val state = if (snap.fix >= 2) KismetGpsHealth.Ok else KismetGpsHealth.Warning
+            return Triple(state, 0L, 0f)
+        }
+
+        val stuckSec = (now - tracked.recordedAtMs) / 1000
+        val phoneMovedM = if (phone != null && tracked.phoneAtRecord != null) {
+            phone.distanceTo(tracked.phoneAtRecord)
+        } else 0f
+
+        val health = when {
+            stuckSec >= DIVERGENT_KISMET_STUCK_SEC && phoneMovedM > DIVERGENT_PHONE_MOVED_M ->
+                KismetGpsHealth.Failed
+            stuckSec >= WARNING_KISMET_STUCK_SEC && phoneMovedM > WARNING_PHONE_MOVED_M ->
+                KismetGpsHealth.Warning
+            snap.fix < 2 ->
+                KismetGpsHealth.Warning
+            else ->
+                KismetGpsHealth.Ok
+        }
+        return Triple(health, stuckSec, phoneMovedM)
+    }
+
     private fun applyKismetPill(
         health: KismetGpsHealth,
         snap: KismetGpsSnapshot,
-        staleSec: Long,
+        stuckSec: Long,
+        phoneMovedM: Float,
     ) {
         val (textRes, colorRes) = when (health) {
             KismetGpsHealth.Idle    -> R.string.kismet_pill_idle to R.color.status_neutral
@@ -232,10 +309,14 @@ class DashboardFragment : Fragment() {
         binding.kismetGpsText.text = when {
             health == KismetGpsHealth.Idle ->
                 getString(R.string.kismet_gps_no_data)
-            snap.lat != null && snap.lon != null && health == KismetGpsHealth.Ok ->
+            health == KismetGpsHealth.Failed ->
+                getString(R.string.kismet_gps_drift, stuckSec.toInt(), phoneMovedM)
+            health == KismetGpsHealth.Warning && phoneMovedM > WARNING_PHONE_MOVED_M ->
+                getString(R.string.kismet_gps_drift, stuckSec.toInt(), phoneMovedM)
+            health == KismetGpsHealth.Warning ->
+                getString(R.string.kismet_gps_stale, stuckSec.toInt())
+            snap.lat != null && snap.lon != null ->
                 getString(R.string.kismet_gps_fix, snap.lat, snap.lon)
-            staleSec != Long.MAX_VALUE ->
-                getString(R.string.kismet_gps_stale, staleSec.toInt())
             else ->
                 getString(R.string.kismet_gps_no_data)
         }

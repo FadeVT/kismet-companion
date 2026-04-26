@@ -133,6 +133,17 @@ class MainActivity : AppCompatActivity() {
                     binding.drawerLayout.closeDrawer(GravityCompat.START)
                     true
                 }
+                R.id.nav_reconnect -> {
+                    DevLog.event("manual_reconnect_drawer")
+                    app.forceRestartScanning()
+                    Toast.makeText(
+                        this,
+                        R.string.reconnecting_toast,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    binding.drawerLayout.closeDrawer(GravityCompat.START)
+                    true
+                }
                 R.id.nav_keep_screen_on -> {
                     toggleKeepScreenOn(item)
                     binding.drawerLayout.closeDrawer(GravityCompat.START)

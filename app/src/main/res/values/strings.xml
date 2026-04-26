@@ -17,8 +17,9 @@
     <string name="kismet_gps_no_data">Waiting for Kismet GPS…</string>
     <string name="kismet_gps_fix">Kismet: %1$.4f, %2$.4f</string>
     <string name="kismet_gps_stale">Kismet GPS stale (%1$ds)</string>
-    <string name="kismet_gps_failed_title">Kismet GPS not reporting</string>
-    <string name="kismet_gps_failed_body">No fix in %1$ds. Last known: %2$.4f, %3$.4f.</string>
+    <string name="kismet_gps_drift">Kismet stuck %1$ds, phone +%2$.0fm</string>
+    <string name="kismet_gps_failed_title">Kismet GPS drifted from phone</string>
+    <string name="kismet_gps_failed_body">Kismet hasn\'t moved in %1$ds. Last known: %2$.4f, %3$.4f. Phone GPS is being used for stamping.</string>
 
     <string name="stat_run_duration">Run duration</string>
     <string name="stat_visible_nets">Visible nets</string>
@@ -55,6 +56,8 @@
     <string name="gps_fix">GPS: %1$.5f, %2$.5f</string>
 
     <string name="menu_settings">Settings</string>
+    <string name="menu_reconnect">Reconnect to Kismet</string>
+    <string name="reconnecting_toast">Reconnecting to Kismet…</string>
     <string name="menu_keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_enabled_toast">Keep screen on: enabled</string>
     <string name="keep_screen_on_disabled_toast">Keep screen on: disabled</string>

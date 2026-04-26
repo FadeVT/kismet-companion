@@ -77,6 +77,22 @@ class KismetClient {
     private val _gps = MutableStateFlow(KismetGpsSnapshot())
     val gps: StateFlow<KismetGpsSnapshot> = _gps.asStateFlow()
 
+    /**
+     * Wall-clock millis since Kismet's reported lat/lon last shifted by more
+     * than [KISMET_MOVE_THRESHOLD_M]. Long.MAX_VALUE means "we've never seen
+     * Kismet report a position" or "client disconnected."
+     *
+     * This is the single source of truth for "is Kismet GPS actually live?"
+     * — far more useful than `time_sec`, which keeps ticking even when the
+     * coordinates are stuck on a stale fix.
+     */
+    private val _kismetMoveAgeMs = MutableStateFlow(Long.MAX_VALUE)
+    val kismetMoveAgeMs: StateFlow<Long> = _kismetMoveAgeMs.asStateFlow()
+
+    private var moveBaseLat: Double? = null
+    private var moveBaseLon: Double? = null
+    private var moveBaseAtMs: Long = 0L
+
     private var scope: CoroutineScope? = null
     private var socket: WebSocket? = null
     private var fetchJob: Job? = null
@@ -123,6 +139,10 @@ class KismetClient {
         // Drop any cached GPS state so the dashboard pill shows "idle / unknown"
         // rather than a stale fix pretending to still be alive after disconnect.
         _gps.value = KismetGpsSnapshot()
+        moveBaseLat = null
+        moveBaseLon = null
+        moveBaseAtMs = 0L
+        _kismetMoveAgeMs.value = Long.MAX_VALUE
     }
 
     private suspend fun runSession(endpoint: KismetEndpoint) {
@@ -187,12 +207,45 @@ class KismetClient {
                 val counts = fetchCounts(endpoint)
                 if (counts != null) _counts.value = counts
                 val gps = fetchGps(endpoint)
-                if (gps != null) _gps.value = gps
+                if (gps != null) {
+                    _gps.value = gps
+                    updateMoveTracker(gps.lat, gps.lon, System.currentTimeMillis())
+                }
             } catch (t: Throwable) {
                 Log.w(TAG, "fetch failed: ${t.message}")
             } finally {
                 fetchInFlight = false
             }
+        }
+    }
+
+    /**
+     * Maintain the "when did Kismet's position last actually change?" baseline.
+     * On the first non-null reading we seed the baseline; subsequent readings
+     * either reset it (when coords moved meaningfully) or simply advance the
+     * stuck-age. Callers read `kismetMoveAgeMs` to decide whether Kismet GPS
+     * is currently trustworthy.
+     */
+    private fun updateMoveTracker(lat: Double?, lon: Double?, now: Long) {
+        if (lat == null || lon == null) return
+        val baseLat = moveBaseLat
+        val baseLon = moveBaseLon
+        if (baseLat == null || baseLon == null) {
+            moveBaseLat = lat
+            moveBaseLon = lon
+            moveBaseAtMs = now
+            _kismetMoveAgeMs.value = 0L
+            return
+        }
+        val results = FloatArray(1)
+        android.location.Location.distanceBetween(baseLat, baseLon, lat, lon, results)
+        if (results[0] > KISMET_MOVE_THRESHOLD_M) {
+            moveBaseLat = lat
+            moveBaseLon = lon
+            moveBaseAtMs = now
+            _kismetMoveAgeMs.value = 0L
+        } else {
+            _kismetMoveAgeMs.value = now - moveBaseAtMs
         }
     }
 
@@ -446,6 +499,7 @@ class KismetClient {
         private const val TAG = "KismetClient"
         const val VIEW_APS = "phydot11_accesspoints"
         const val VIEW_WIFI_PHY = "phy-IEEE802.11"
+        private const val KISMET_MOVE_THRESHOLD_M = 5f
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
         private val AP_FIELDS: JSONArray = JSONArray().apply {
