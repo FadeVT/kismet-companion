@@ -72,60 +72,32 @@
 
         </LinearLayout>
 
-        <!-- Run Total + New APs rendered side-by-side at the same huge size -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
-            android:orientation="horizontal"
-            android:baselineAligned="false">
+            android:orientation="vertical"
+            android:gravity="center">
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_weight="1"
+            <TextView
+                android:id="@+id/newTotalLabel"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="center">
+                android:textAppearance="?attr/textAppearanceTitleMedium"
+                android:text="@string/new_total_label" />
 
-                <TextView
-                    android:id="@+id/runTotalLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:text="@string/run_total_label" />
-
-                <TextView
-                    android:id="@+id/runTotal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceDisplayLarge"
-                    android:textSize="72sp"
-                    android:text="0" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_weight="1"
+            <TextView
+                android:id="@+id/newTotal"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="center">
-
-                <TextView
-                    android:id="@+id/newTotalLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:text="@string/new_total_label" />
-
-                <TextView
-                    android:id="@+id/newTotal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceDisplayLarge"
-                    android:textSize="72sp"
-                    android:textColor="@color/status_ok"
-                    android:text="0" />
-            </LinearLayout>
+                android:gravity="center"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceDisplayLarge"
+                android:textColor="@color/status_ok"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="40sp"
+                app:autoSizeMaxTextSize="96sp"
+                android:text="0" />
         </LinearLayout>
 
         <View
@@ -139,6 +111,22 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:stretchColumns="1">
+
+            <TableRow>
+                <TextView
+                    android:paddingVertical="6dp"
+                    android:text="@string/run_total_label"
+                    android:textStyle="bold"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <TextView
+                    android:id="@+id/runTotal"
+                    android:paddingVertical="6dp"
+                    android:gravity="end"
+                    android:fontFamily="monospace"
+                    android:textStyle="bold"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="1234" />
+            </TableRow>
 
             <TableRow>
                 <TextView
