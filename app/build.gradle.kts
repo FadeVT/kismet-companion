@@ -34,9 +34,22 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = (project.findProperty("KISMET_COMPANION_KEYSTORE") as String?)
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                keyAlias = project.findProperty("KISMET_COMPANION_KEY_ALIAS") as String
+                storePassword = project.findProperty("KISMET_COMPANION_STORE_PASSWORD") as String
+                keyPassword = project.findProperty("KISMET_COMPANION_KEY_PASSWORD") as String
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isDebuggable = true
