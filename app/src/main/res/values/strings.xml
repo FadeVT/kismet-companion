@@ -101,7 +101,7 @@
     <string name="db_sync_complete">Sync complete — %1$s BSSIDs</string>
     <string name="db_sync_failed">Sync failed (%1$d): %2$s</string>
     <string name="db_sync_error">Sync error: %1$s</string>
-    <string name="db_markers_header">Upload marker</string>
+    <string name="db_maintenance_header">Maintenance</string>
     <string name="db_markers_hint">Next upload only includes observations newer than this marker. Advances automatically on successful upload.</string>
     <string name="db_marker_line">Highest uploaded observation ID: %1$s\nMax observation ID now: %2$s</string>
     <string name="db_marker_zero">Zero marker</string>
@@ -172,7 +172,6 @@
     <string name="export_writing">Writing %1$s…</string>
     <string name="export_written">Wrote %1$s (%2$s)</string>
     <string name="export_failed">Export failed: %1$s</string>
-    <string name="export_danger_header">Danger zone</string>
     <string name="export_clear_hint">Wipe all captured observations, networks, sessions, and route points. Filters and saved servers are kept.</string>
     <string name="export_clear_button">Clear database</string>
     <string name="export_clear_confirm_title">Clear the capture database?</string>

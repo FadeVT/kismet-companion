@@ -165,11 +165,11 @@
             android:layout_marginVertical="16dp"
             android:background="?attr/colorOutlineVariant" />
 
-        <!-- UPLOAD MARKERS -->
+        <!-- MAINTENANCE -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/db_markers_header"
+            android:text="@string/db_maintenance_header"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
         <TextView
@@ -211,24 +211,10 @@
                 android:text="@string/db_marker_maxout" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginVertical="16dp"
-            android:background="?attr/colorOutlineVariant" />
-
-        <!-- DANGER ZONE -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/export_danger_header"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="@color/status_error" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="16dp"
             android:text="@string/export_clear_hint"
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
