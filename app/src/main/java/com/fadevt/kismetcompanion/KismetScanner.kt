@@ -36,11 +36,21 @@ class KismetScanner(
     private val locationHelper: LocationHelper,
     private val onAlert: (KismetAp) -> Unit = {},
     private val pollConfigProvider: () -> PollConfig = { PollConfig.DEFAULT },
+    private val captureModeProvider: () -> CaptureMode = { CaptureMode.Logging },
 ) {
+
+    /**
+     * Logging  — write observations + networks + route to the local DB. Default.
+     * Passive  — poll Kismet for the live tick counters and visible-device list,
+     *            but write nothing to the DB. The phone becomes a glass dashboard
+     *            for the rig with no duplicate capture stream of its own. No
+     *            session row is created in this mode and `sessionId` stays null.
+     */
+    enum class CaptureMode { Logging, Passive }
 
     data class PollConfig(val intervalMs: Long, val windowSeconds: Int) {
         companion object {
-            val DEFAULT = PollConfig(intervalMs = 200L, windowSeconds = 2)
+            val DEFAULT = PollConfig(intervalMs = 200L, windowSeconds = 10)
         }
     }
     private val _sessionId = MutableStateFlow<Long?>(null)
@@ -60,20 +70,27 @@ class KismetScanner(
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         this.scope = scope
+        val mode = captureModeProvider()
 
         startJob = scope.launch {
             // Defer session creation until Kismet actually answers. Without
             // this gate every app launch leaves a session row in the DB even
             // if Kismet was never reachable for the entire run, which clutters
             // the Routes list with empty entries.
-            DevLog.event("session_pending", "host" to endpoint.host)
+            DevLog.event("session_pending", "host" to endpoint.host, "mode" to mode.name)
             client.status.first { it is KismetStatus.Connected }
 
-            val sid = sessions.start(endpoint.host)
-            _sessionId.value = sid
-            DevLog.event("session_start", "session" to sid, "host" to endpoint.host)
-            launch { recordRoute(sid) }
-            pollLoop(endpoint, sid)
+            val sid: Long? = if (mode == CaptureMode.Logging) {
+                val s = sessions.start(endpoint.host)
+                _sessionId.value = s
+                DevLog.event("session_start", "session" to s, "host" to endpoint.host, "mode" to "logging")
+                launch { recordRoute(s) }
+                s
+            } else {
+                DevLog.event("session_start", "session" to "passive", "host" to endpoint.host, "mode" to "passive")
+                null
+            }
+            pollLoop(endpoint, sid, mode)
         }
     }
 
@@ -204,22 +221,22 @@ class KismetScanner(
         activeScope?.cancel()
     }
 
-    private suspend fun pollLoop(endpoint: KismetEndpoint, sessionId: Long) {
+    private suspend fun pollLoop(endpoint: KismetEndpoint, sessionId: Long?, mode: CaptureMode) {
         while (coroutineContext.isActive) {
             val cfg = pollConfigProvider()
             val tickStartMs = System.currentTimeMillis()
             runCatching {
-                val rawAps = client.fetchApsInRange(endpoint, windowSeconds = cfg.windowSeconds)
-                val rawClients = client.fetchClientsInRange(endpoint, windowSeconds = cfg.windowSeconds)
+                val apsResult = client.fetchApsInRange(endpoint, windowSeconds = cfg.windowSeconds)
+                val clientsResult = client.fetchClientsInRange(endpoint, windowSeconds = cfg.windowSeconds)
                 val fetchMs = System.currentTimeMillis() - tickStartMs
                 val index = filters.snapshot()
 
-                val keptAps = rawAps.filterNot { ap ->
+                val keptAps = apsResult.devices.filterNot { ap ->
                     val ssid = ap.ssid.takeIf { it.isNotBlank() && it != "<hidden>" }
                     if (index.isAlerted(ap.bssid, ssid)) onAlert(ap)
                     index.isBlocked(ap.bssid, ssid)
                 }
-                val keptClients = rawClients.filterNot { c ->
+                val keptClients = clientsResult.devices.filterNot { c ->
                     val ssid = c.ssid.takeIf { it.isNotBlank() && it != "<hidden>" }
                     index.isBlocked(c.bssid, ssid)
                 }
@@ -231,32 +248,40 @@ class KismetScanner(
                 )
 
                 val (loc, locSource) = bestLocation()
-                if (keptAps.isNotEmpty()) {
-                    networks.recordBatch(
-                        sessionId = sessionId,
-                        sourceServer = endpoint.host,
-                        aps = keptAps,
-                        phoneLocation = loc,
-                        type = "ap",
-                    )
-                }
-                if (keptClients.isNotEmpty()) {
-                    networks.recordBatch(
-                        sessionId = sessionId,
-                        sourceServer = endpoint.host,
-                        aps = keptClients,
-                        phoneLocation = loc,
-                        type = "client",
-                    )
+                if (mode == CaptureMode.Logging && sessionId != null) {
+                    if (keptAps.isNotEmpty()) {
+                        networks.recordBatch(
+                            sessionId = sessionId,
+                            sourceServer = endpoint.host,
+                            aps = keptAps,
+                            phoneLocation = loc,
+                            type = "ap",
+                        )
+                    }
+                    if (keptClients.isNotEmpty()) {
+                        networks.recordBatch(
+                            sessionId = sessionId,
+                            sourceServer = endpoint.host,
+                            aps = keptClients,
+                            phoneLocation = loc,
+                            type = "client",
+                        )
+                    }
                 }
                 DevLog.event(
                     "scanner_tick",
-                    "session" to sessionId,
-                    "aps_raw" to rawAps.size,
+                    "mode" to mode.name,
+                    "session" to (sessionId ?: -1L),
+                    "aps_raw" to apsResult.rawCount,
                     "aps_kept" to keptAps.size,
-                    "clients_raw" to rawClients.size,
+                    "clients_raw" to clientsResult.rawCount,
                     "clients_kept" to keptClients.size,
+                    "ap_view" to apsResult.view,
+                    "ap_bytes" to apsResult.bodyBytes,
+                    "client_bytes" to clientsResult.bodyBytes,
+                    "ap_http" to apsResult.httpCode,
                     "fetch_ms" to fetchMs,
+                    "window_s" to cfg.windowSeconds,
                     "interval_ms" to cfg.intervalMs,
                     "gps_lat" to (loc?.latitude ?: "null"),
                     "gps_lon" to (loc?.longitude ?: "null"),
@@ -267,7 +292,8 @@ class KismetScanner(
                 Log.w(TAG, "scanner poll failed: ${it.message}")
                 DevLog.event(
                     "scanner_tick_fail",
-                    "session" to sessionId,
+                    "mode" to mode.name,
+                    "session" to (sessionId ?: -1L),
                     "error" to (it.message ?: it.javaClass.simpleName),
                 )
             }

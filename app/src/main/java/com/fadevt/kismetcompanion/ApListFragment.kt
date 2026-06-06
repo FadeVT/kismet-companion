@@ -61,11 +61,11 @@ class ApListFragment : Fragment() {
                     while (isActive) {
                         val endpoint = KismetSettings.load(requireContext())
                         if (endpoint.isConfigured) {
-                            val raw = runCatching {
+                            val fetched = runCatching {
                                 host.kismetClient.fetchApsInRange(endpoint, windowSeconds = 30)
-                            }.getOrDefault(emptyList())
+                            }.getOrNull()?.devices ?: emptyList()
                             val index = app.filterRepo.snapshot()
-                            val visible = raw.filterNot { ap ->
+                            val visible = fetched.filterNot { ap ->
                                 val ssid = ap.ssid.takeIf { it.isNotBlank() && it != "<hidden>" }
                                 index.isHidden(ap.bssid, ssid) || index.isBlocked(ap.bssid, ssid)
                             }

@@ -93,6 +93,26 @@ interface NetworkDao {
     suspend fun deleteAll()
 }
 
+/**
+ * Flat projection for wiglecsv export — one observation joined to its network.
+ * Flat rather than @Embedded because `observations` and `networks` both have a
+ * `bssid` column, which would collide under an embedded mapping.
+ */
+data class WiglecsvRow(
+    val obsId: Long,
+    val bssid: String,
+    val ssid: String?,
+    val crypt: String?,
+    val channel: String?,
+    val frequencyKhz: Long,
+    val firstSeen: Long,
+    val signalDbm: Int?,
+    val lat: Double,
+    val lon: Double,
+    val altitude: Double?,
+    val accuracy: Float?,
+)
+
 @Dao
 interface ObservationDao {
     @Insert
@@ -112,6 +132,26 @@ interface ObservationDao {
 
     @Query("SELECT * FROM observations WHERE id > :sinceId ORDER BY id ASC LIMIT :limit")
     suspend fun batchAfter(sinceId: Long, limit: Int): List<ObservationEntity>
+
+    /**
+     * Keyset-paginated wiglecsv projection: AP observations with GPS, joined to
+     * their network row, in the id range (sinceId, ceiling]. Filtering happens
+     * in SQL so clients and GPS-less rows never leave SQLite.
+     */
+    @Query(
+        """
+        SELECT o.id AS obsId, n.bssid AS bssid, n.ssid AS ssid, n.crypt AS crypt,
+               n.channel AS channel, n.frequencyKhz AS frequencyKhz, n.firstSeen AS firstSeen,
+               o.signalDbm AS signalDbm, o.lat AS lat, o.lon AS lon,
+               o.altitude AS altitude, o.accuracy AS accuracy
+        FROM observations o
+        JOIN networks n ON n.bssid = o.bssid
+        WHERE o.id > :sinceId AND o.id <= :ceiling
+          AND n.type = 'ap' AND o.lat IS NOT NULL AND o.lon IS NOT NULL
+        ORDER BY o.id ASC LIMIT :limit
+        """
+    )
+    suspend fun wiglecsvBatch(sinceId: Long, ceiling: Long, limit: Int): List<WiglecsvRow>
 
     @Query("SELECT COUNT(DISTINCT bssid) FROM observations WHERE session_id = :sessionId")
     fun observeDistinctBssidInSession(sessionId: Long): Flow<Int>
@@ -161,6 +201,9 @@ interface KismetServerDao {
     @Query("DELETE FROM kismet_servers WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM kismet_servers")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM kismet_servers ORDER BY label COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<KismetServerEntity>>
 
@@ -175,6 +218,9 @@ interface FilterDao {
 
     @Query("DELETE FROM filters WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM filters")
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM filters ORDER BY kind ASC, patternType ASC, pattern ASC")
     fun observeAll(): Flow<List<FilterEntity>>

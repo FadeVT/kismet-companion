@@ -93,6 +93,15 @@
                     app:defaultValue="5"
                     app:useSimpleSummaryProvider="true" />
 
+                <ListPreference
+                    app:key="pref_capture_mode"
+                    app:title="@string/pref_capture_mode_title"
+                    app:summary="@string/pref_capture_mode_summary"
+                    app:entries="@array/capture_mode_entries"
+                    app:entryValues="@array/capture_mode_values"
+                    app:defaultValue="logging"
+                    app:useSimpleSummaryProvider="true" />
+
             </PreferenceCategory>
 
         </PreferenceScreen>

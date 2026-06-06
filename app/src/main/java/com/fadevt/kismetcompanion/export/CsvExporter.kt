@@ -6,6 +6,7 @@ import com.fadevt.kismetcompanion.BuildConfig
 import com.fadevt.kismetcompanion.db.AppDatabase
 import com.fadevt.kismetcompanion.db.NetworkEntity
 import com.fadevt.kismetcompanion.db.ObservationEntity
+import com.fadevt.kismetcompanion.db.WiglecsvRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -76,7 +77,11 @@ class CsvExporter(
 
     suspend fun exportWiglecsv(sinceId: Long = 0L): WiglecsvResult = withContext(Dispatchers.IO) {
         val file = newFile("wigle")
-        var maxId = sinceId
+        // Snapshot the id ceiling at export start. The export covers the whole
+        // range (sinceId, ceiling], so the marker advances past observations we
+        // deliberately skip (clients, GPS-less) and is immune to inserts during
+        // the export.
+        val ceiling = db.observationDao().maxId()
         var rowCount = 0
         file.bufferedWriter().use { out ->
             val header = "WigleWifi-1.6" +
@@ -96,28 +101,16 @@ class CsvExporter(
 
             var cursor = sinceId
             while (true) {
-                val batch = db.observationDao().batchAfter(cursor, BATCH_SIZE)
+                val batch = db.observationDao().wiglecsvBatch(cursor, ceiling, BATCH_SIZE)
                 if (batch.isEmpty()) break
-                // Pull the network rows we need for this batch in bulk.
-                val bssids = batch.map { it.bssid }.distinct()
-                val networksByBssid = HashMap<String, NetworkEntity>(bssids.size)
-                for (b in bssids) db.networkDao().byBssid(b)?.let { networksByBssid[b] = it }
-
-                for (o in batch) {
-                    val oLat = o.lat ?: continue
-                    val oLon = o.lon ?: continue
-                    val n = networksByBssid[o.bssid] ?: continue
-                    // wiglecsv is AP-only. Clients in our DB are not access points
-                    // and would pollute WiGLE's dataset if uploaded as WIFI rows.
-                    if (n.type != "ap") continue
-                    out.appendLine(wigleRow(o, n, oLat, oLon))
+                for (r in batch) {
+                    out.appendLine(wigleRow(r))
                     rowCount++
                 }
-                cursor = batch.last().id
-                if (cursor > maxId) maxId = cursor
+                cursor = batch.last().obsId
             }
         }
-        WiglecsvResult(file = file, maxObservationId = maxId, rowCount = rowCount)
+        WiglecsvResult(file = file, maxObservationId = ceiling, rowCount = rowCount)
     }
 
     private fun ObservationEntity.toCsv(): String = buildString {
@@ -152,28 +145,23 @@ class CsvExporter(
         append(esc(sourceLast))
     }
 
-    private fun wigleRow(
-        o: ObservationEntity,
-        n: NetworkEntity,
-        lat: Double,
-        lon: Double,
-    ): String {
-        val firstSeen = isoUtc.format(Date(n.firstSeen * 1000))
-        val channel = n.channel.orEmpty()
-        val freqMhz = if (n.frequencyKhz > 0) (n.frequencyKhz / 1000).toString() else ""
-        val auth = wiglecsvAuth(n.crypt)
+    private fun wigleRow(r: WiglecsvRow): String {
+        val firstSeen = isoUtc.format(Date(r.firstSeen * 1000))
+        val channel = r.channel.orEmpty()
+        val freqMhz = if (r.frequencyKhz > 0) (r.frequencyKhz / 1000).toString() else ""
+        val auth = wiglecsvAuth(r.crypt)
         return buildString {
-            append(esc(n.bssid)); comma()
-            append(esc(n.ssid ?: "")); comma()
+            append(esc(r.bssid)); comma()
+            append(esc(r.ssid ?: "")); comma()
             append(esc(auth)); comma()
             append(firstSeen); comma()
             append(channel); comma()
             append(freqMhz); comma()
-            append(o.signalDbm ?: ""); comma()
-            append(lat); comma()
-            append(lon); comma()
-            append(o.altitude ?: ""); comma()
-            append(o.accuracy ?: ""); comma()
+            append(r.signalDbm ?: ""); comma()
+            append(r.lat); comma()
+            append(r.lon); comma()
+            append(r.altitude ?: ""); comma()
+            append(r.accuracy ?: ""); comma()
             append(""); comma()         // RCOIs — not tracked
             append(""); comma()         // MfgrId — BLE-only, not tracked
             append("WIFI")

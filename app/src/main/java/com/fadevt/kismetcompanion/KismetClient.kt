@@ -304,26 +304,52 @@ class KismetClient {
         )
     }
 
-    /** Fetch APs seen within the last [windowSeconds] seconds. */
-    suspend fun fetchApsInRange(endpoint: KismetEndpoint, windowSeconds: Int = 30): List<KismetAp> =
-        fetchDevicesInRange(endpoint, VIEW_APS, windowSeconds)
+    data class FetchResult(
+        val devices: List<KismetAp>,
+        val rawCount: Int,
+        val bodyBytes: Long,
+        val httpCode: Int,
+        val view: String,
+    ) {
+        companion object {
+            fun empty(view: String, code: Int = 0) = FetchResult(emptyList(), 0, 0L, code, view)
+        }
+    }
 
     /**
-     * Fetch WiFi clients seen in the last [windowSeconds]. Kismet has no
-     * "clients" view — it exposes a per-phy view `phy-IEEE802.11` with every
-     * WiFi device. We pull that and filter to `Wi-Fi Client` type on the app
-     * side.
+     * Fetch APs seen within the last [windowSeconds] seconds.
+     *
+     * Pulls from the broad `phy-IEEE802.11` view and filters out clients on
+     * our side. The narrower `phydot11_accesspoints` view requires kismet's
+     * own AP-promotion bar — devices heard for only a handful of packets at
+     * highway speed never make it in. Switching to the phy view + client-side
+     * filter recovers them: anything 802.11 that isn't classified `Wi-Fi
+     * Client` is a candidate AP. This is what wiglecsv export actually sees.
      */
-    suspend fun fetchClientsInRange(endpoint: KismetEndpoint, windowSeconds: Int = 30): List<KismetAp> {
+    suspend fun fetchApsInRange(endpoint: KismetEndpoint, windowSeconds: Int = 30): FetchResult {
         val all = fetchDevicesInRange(endpoint, VIEW_WIFI_PHY, windowSeconds)
-        return all.filter { it.deviceType == "Wi-Fi Client" }
+        val aps = all.devices.filter {
+            val t = it.deviceType
+            t.isNotBlank() && t != "Wi-Fi Client"
+        }
+        return all.copy(devices = aps)
+    }
+
+    /**
+     * Fetch WiFi clients seen in the last [windowSeconds]. Same `phy-IEEE802.11`
+     * view as APs; we just keep the other half here.
+     */
+    suspend fun fetchClientsInRange(endpoint: KismetEndpoint, windowSeconds: Int = 30): FetchResult {
+        val all = fetchDevicesInRange(endpoint, VIEW_WIFI_PHY, windowSeconds)
+        val clients = all.devices.filter { it.deviceType == "Wi-Fi Client" }
+        return all.copy(devices = clients)
     }
 
     private suspend fun fetchDevicesInRange(
         endpoint: KismetEndpoint,
         view: String,
         windowSeconds: Int,
-    ): List<KismetAp> = withContext(Dispatchers.IO) {
+    ): FetchResult = withContext(Dispatchers.IO) {
         val url = "${endpoint.httpBase}/devices/views/$view/last-time/-$windowSeconds/devices.json" +
             "?KISMET=${endpoint.apiKey}"
 
@@ -336,10 +362,17 @@ class KismetClient {
         httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 Log.w(TAG, "$view http ${response.code}")
-                return@withContext emptyList()
+                return@withContext FetchResult.empty(view, response.code)
             }
-            val body = response.body?.string() ?: return@withContext emptyList()
-            parseAps(body)
+            val body = response.body?.string() ?: return@withContext FetchResult.empty(view, response.code)
+            val parsed = parseAps(body)
+            FetchResult(
+                devices = parsed,
+                rawCount = parsed.size,
+                bodyBytes = body.length.toLong(),
+                httpCode = response.code,
+                view = view,
+            )
         }
     }
 

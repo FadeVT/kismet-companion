@@ -1,7 +1,10 @@
 package com.fadevt.kismetcompanion
 
+import android.content.ContentValues
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -36,6 +39,10 @@ class DatabaseFragment : Fragment() {
     private var uploadJob: Job? = null
     private var syncJob: Job? = null
 
+    private val importLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) runImportSettings(uri) }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -55,6 +62,10 @@ class DatabaseFragment : Fragment() {
         binding.zeroMarker.setOnClickListener { confirmZeroMarker() }
         binding.maxoutMarker.setOnClickListener { confirmMaxoutMarker() }
         binding.clearDatabase.setOnClickListener { confirmClear() }
+        binding.exportSettings.setOnClickListener { runExportSettings() }
+        binding.importSettings.setOnClickListener {
+            importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+        }
 
         refreshAll()
     }
@@ -117,18 +128,52 @@ class DatabaseFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { exporter.exportWiglecsv(sinceId = 0L) }
                 .onSuccess { res ->
-                    binding.exportResult.text = getString(
-                        R.string.export_written,
-                        res.file.name,
-                        humanSize(res.file.length()),
-                    )
-                    share(res.file)
+                    val savedName = saveToDownloads(res.file)
+                    binding.exportResult.text = if (savedName != null) {
+                        "Saved to Download/$savedName  •  ${humanSize(res.file.length())}  •  ${integerFmt.format(res.rowCount)} rows"
+                    } else {
+                        // Fallback for pre-Q or insert failure: surface the cache path
+                        // and offer the share sheet, same as the old behavior.
+                        share(res.file)
+                        getString(R.string.export_written, res.file.name, humanSize(res.file.length()))
+                    }
                 }
                 .onFailure { t ->
                     binding.exportResult.text =
                         getString(R.string.export_failed, t.message ?: t.javaClass.simpleName)
                 }
         }
+    }
+
+    /**
+     * Copy the exported CSV from app cache into the public Downloads collection
+     * via MediaStore so it's accessible over `adb pull /sdcard/Download/<name>`,
+     * any file manager, and any third-party app — without depending on whatever
+     * targets the share sheet happens to surface. Returns the saved display
+     * name, or null on pre-Q (use share-sheet fallback).
+     */
+    private suspend fun saveToDownloads(src: File): String? = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext null
+        val resolver = requireContext().contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, src.name)
+            put(MediaStore.Downloads.MIME_TYPE, "text/csv")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: return@withContext null
+        val ok = runCatching {
+            resolver.openOutputStream(uri)?.use { out ->
+                src.inputStream().use { it.copyTo(out) }
+            } ?: throw IllegalStateException("openOutputStream returned null")
+            val finish = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            resolver.update(uri, finish, null, null)
+        }.isSuccess
+        if (!ok) {
+            runCatching { resolver.delete(uri, null, null) }
+            return@withContext null
+        }
+        src.name
     }
 
     private fun share(file: File) {
@@ -142,6 +187,73 @@ class DatabaseFragment : Fragment() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(send, file.name))
+    }
+
+    private fun runExportSettings() {
+        binding.settingsBackupResult.text = getString(R.string.export_writing, "settings")
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching {
+                val json = SettingsBackup.export(requireContext(), app.database)
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                val name = "kismet-companion-settings-$stamp.json"
+                val saved = saveJsonToDownloads(name, json)
+                    ?: throw IllegalStateException("Could not write to Downloads")
+                saved to humanSize(json.toByteArray().size.toLong())
+            }.onSuccess { (name, size) ->
+                binding.settingsBackupResult.text =
+                    getString(R.string.db_settings_export_ok, name, size)
+            }.onFailure { t ->
+                binding.settingsBackupResult.text =
+                    getString(R.string.db_settings_export_failed, t.message ?: t.javaClass.simpleName)
+            }
+        }
+    }
+
+    private fun runImportSettings(uri: android.net.Uri) {
+        binding.settingsBackupResult.text = getString(R.string.export_writing, "import")
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching {
+                val json = withContext(Dispatchers.IO) {
+                    requireContext().contentResolver.openInputStream(uri)?.use { input ->
+                        input.bufferedReader().readText()
+                    } ?: throw IllegalStateException("Could not read backup file")
+                }
+                val summary = SettingsBackup.import(requireContext(), app.database, json)
+                // Apply theme/background changes from imported prefs immediately so
+                // the user sees the result without restarting the app.
+                ThemeApplier.applyFromPrefs(requireContext())
+                summary
+            }.onSuccess { s ->
+                binding.settingsBackupResult.text =
+                    getString(R.string.db_settings_import_ok, s.preferences, s.servers, s.filters)
+            }.onFailure { t ->
+                binding.settingsBackupResult.text =
+                    getString(R.string.db_settings_import_failed, t.message ?: t.javaClass.simpleName)
+            }
+        }
+    }
+
+    private suspend fun saveJsonToDownloads(name: String, json: String): String? = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext null
+        val resolver = requireContext().contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "application/json")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: return@withContext null
+        val ok = runCatching {
+            resolver.openOutputStream(uri)?.use { out -> out.write(json.toByteArray()) }
+                ?: throw IllegalStateException("openOutputStream returned null")
+            val finish = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            resolver.update(uri, finish, null, null)
+        }.isSuccess
+        if (!ok) {
+            runCatching { resolver.delete(uri, null, null) }
+            return@withContext null
+        }
+        name
     }
 
     private fun startUpload() {

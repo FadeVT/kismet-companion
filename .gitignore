@@ -13,3 +13,4 @@
 *.keystore
 .claude/
 .kotlin/
+db-backups/

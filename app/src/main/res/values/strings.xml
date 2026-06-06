@@ -270,6 +270,17 @@
     <string name="pref_api_key_summary">Kismet API key for auth</string>
     <string name="pref_poll_rate_title">Scan rate</string>
     <string name="pref_poll_rate_summary">How often to pull from Kismet. More = richer WiGLE data per MAC.</string>
+    <string name="pref_capture_mode_title">Capture mode</string>
+    <string name="pref_capture_mode_summary">Logging stores everything Kismet sees in the local DB for export/upload. Passive turns the app into a live read-only dashboard for the rig — no DB writes, no session row. Toggle takes effect on next reconnect.</string>
+
+    <string name="db_settings_backup_header">Settings backup</string>
+    <string name="db_settings_backup_hint">Exports preferences, saved Kismet servers, and filter rules to a JSON file in Downloads. Importing replaces everything.</string>
+    <string name="db_settings_export">Export settings</string>
+    <string name="db_settings_import">Import settings</string>
+    <string name="db_settings_export_ok">Saved to Download/%1$s  •  %2$s</string>
+    <string name="db_settings_export_failed">Export failed: %1$s</string>
+    <string name="db_settings_import_ok">Imported %1$d prefs, %2$d servers, %3$d filters</string>
+    <string name="db_settings_import_failed">Import failed: %1$s</string>
 
     <string name="permission_rationale_location">Kismet Companion needs location permission to log phone GPS alongside scans.</string>
 

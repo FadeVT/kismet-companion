@@ -32,6 +32,7 @@ class KismetCompanionApp : Application() {
             locationHelper = locationHelper,
             onAlert = alertNotifier::notify,
             pollConfigProvider = ::currentPollConfig,
+            captureModeProvider = ::currentCaptureMode,
         )
     }
 
@@ -39,10 +40,20 @@ class KismetCompanionApp : Application() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         val hz = prefs.getString("pref_poll_rate_hz", "5")?.toIntOrNull()?.coerceIn(1, 10) ?: 5
         val intervalMs = 1000L / hz
-        // Window must be >= 1s to align with Kismet's second-resolution last_time.
-        // At 10 Hz poll we still poll 2s of history every 100 ms — that's fine;
-        // the net effect is one observation per poll per visible device.
-        return KismetScanner.PollConfig(intervalMs = intervalMs, windowSeconds = 2)
+        // 10s window gives every visible device ~50 polls of overlap at 5 Hz —
+        // dramatically reduces miss rate from short-window classification lag in
+        // Kismet's REST view (highway-speed flybys with 1-2 packets per AP). The
+        // tradeoff is a bigger response per poll and more redundant observation
+        // rows in the DB; both are acceptable on the hardware in play.
+        return KismetScanner.PollConfig(intervalMs = intervalMs, windowSeconds = 10)
+    }
+
+    private fun currentCaptureMode(): KismetScanner.CaptureMode {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        return when (prefs.getString("pref_capture_mode", "logging")) {
+            "passive" -> KismetScanner.CaptureMode.Passive
+            else -> KismetScanner.CaptureMode.Logging
+        }
     }
 
     private var currentEndpoint: KismetEndpoint? = null
